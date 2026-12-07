@@ -21,6 +21,7 @@ The list comes from [`assets/channels.json`](assets/channels.json) on `main`, so
 - **Automatic failover.** Each channel can have several stream sources. If one fails or stalls, the player moves to the next one.
 - **Finds moved streams by itself.** For some channels the app reads the broadcaster's live page to get the current stream address. For sites that hide it, it can open the page in a hidden browser and catch the address the site's own player uses (Android). The last address that worked is remembered so the next tune-in is fast.
 - **Self-updating channel list.** The list is downloaded from GitHub on launch, when the app comes back to the foreground after 30 minutes, and from **Settings → Update channel list**. If a channel fails completely, the app also checks GitHub for a fix before showing an error. It works offline using the cached or bundled copy.
+- **One-tap problem reports.** When a channel won't play, the error screen has a **Report a problem** button, and the app can report broken channels automatically (it asks once). Reports become GitHub issues, one per broken channel, with no form to fill in. See [report-relay/](report-relay/README.md).
 - **Picture-in-picture on phones**, plus swipe up/down to change channel.
 - **Hebrew-first interface** (right-to-left), with English available in Settings.
 
@@ -43,7 +44,7 @@ Stream URLs change. When a channel breaks:
    dart run tool/health_check.dart
    ```
 
-   A scheduled GitHub Action also runs it every day and opens an issue when a channel is down.
+   A scheduled GitHub Action also runs it every day and opens an issue when a channel is down. Reports from users arrive as issues labelled `channel-report`.
 2. Find the current stream URL. Open the broadcaster's live page in a desktop browser, open DevTools → Network, filter by `m3u8`, and start the player.
 3. Edit the channel's `sources` in [`assets/channels.json`](assets/channels.json) and push to `main`. Installed apps pick up the change on their next launch.
 
@@ -53,6 +54,7 @@ Stream URLs change. When a channel breaks:
 {
   "schema": 2,
   "minAppVersion": "3.0.0",        // apps older than this show an "update available" banner
+  "reportUrl": "https://tvsrael-report.<account>.workers.dev/report", // optional: problem-report relay
   "channels": [
     {
       "id": "kan11",                // stable id (used for favorites); never change it
@@ -110,6 +112,7 @@ flutter run -d linux                               # desktop, phone layout
 flutter run -d linux --dart-define=TVSRAEL_TV=true # desktop, TV layout (arrows, Enter, Menu key)
 flutter run                                        # Android device/emulator
 flutter run --dart-define=TVSRAEL_DISCOVERY_ONLY=true  # use only scrape/sniff sources (tests them)
+flutter run --dart-define=TVSRAEL_REPORT_URL=https://...  # report relay before it's in channels.json
 flutter test                                       # unit + widget tests
 flutter build apk --release
 ```
@@ -128,6 +131,7 @@ lib/
     player/   player screen + PlaybackController (failover, stall detection, zapping)
   l10n/       Hebrew/English strings
 tool/health_check.dart   stream checker used by CI
+report-relay/            Cloudflare Worker that turns in-app reports into GitHub issues
 ```
 
 **Releases:** push a tag like `v3.0.0` and CI builds and publishes the APK. For a stable signing key across releases, add the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` repository secrets (see `.github/workflows/ci.yml`). Without them, release APKs are debug-signed.
@@ -136,7 +140,7 @@ The previous native Android (Java) version is preserved under the `v2-legacy` ta
 
 ## Privacy Policy
 
-TVsrael doesn't collect any personal information. See the [Privacy Policy](PRIVACY.md).
+TVsrael doesn't collect any personal information. Broken-channel reports are anonymous and optional. See the [Privacy Policy](PRIVACY.md).
 
 ## Contact
 

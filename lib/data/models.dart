@@ -199,11 +199,16 @@ class ChannelConfig {
     required this.channels,
     this.minAppVersion,
     this.updated,
+    this.reportUrl,
   });
 
   final List<Channel> channels;
   final String? minAppVersion;
   final String? updated;
+
+  /// Endpoint of the report relay (see `report-relay/`). Lives in the
+  /// remote list so it can be set or moved without an app release.
+  final String? reportUrl;
 
   static const supportedSchema = 2;
 
@@ -227,10 +232,14 @@ class ChannelConfig {
 
     final minApp = json['minAppVersion'];
     final updated = json['updated'];
+    final report = json['reportUrl'];
     return ChannelConfig(
       channels: List.unmodifiable(channels),
       minAppVersion: minApp is String ? minApp : null,
       updated: updated is String ? updated : null,
+      reportUrl: report is String && report.startsWith('https://')
+          ? report
+          : null,
     );
   }
 }

@@ -11,6 +11,7 @@ import '../core/http.dart';
 import '../data/channel_repository.dart';
 import '../data/models.dart';
 import '../data/preferences.dart';
+import '../data/report_service.dart';
 import '../data/resolved_cache.dart';
 import '../data/stream_resolver.dart';
 import '../data/webview_sniffer.dart';
@@ -24,6 +25,9 @@ final sharedPreferencesProvider = Provider<SharedPreferences>(
 final deviceKindProvider = Provider<DeviceKind>((ref) => DeviceKind.phone);
 
 final appVersionProvider = Provider<String>((ref) => '0.0.0');
+
+/// e.g. "Android 12 (SDK 31)", sent with bug reports.
+final osVersionProvider = Provider<String>((ref) => Platform.operatingSystem);
 
 // ---- Services ---------------------------------------------------------------
 
@@ -101,6 +105,38 @@ final updateAvailableProvider = Provider<bool>((ref) {
   if (min == null) return false;
   return compareVersions(min, ref.watch(appVersionProvider)) > 0;
 });
+
+// ---- Reporting --------------------------------------------------------------
+
+/// Relay URL for builds made before `reportUrl` is in the remote list:
+/// `--dart-define=TVSRAEL_REPORT_URL=https://...`
+const _reportUrlOverride = String.fromEnvironment('TVSRAEL_REPORT_URL');
+
+final reportServiceProvider = Provider<ReportService>(
+  (ref) => ReportService(
+    dio: ref.watch(dioProvider),
+    prefs: ref.watch(sharedPreferencesProvider),
+    endpoint: () {
+      if (_reportUrlOverride.isNotEmpty) return _reportUrlOverride;
+      return ref.read(channelsProvider).value?.reportUrl;
+    },
+  ),
+);
+
+/// The user's answer to "report broken channels automatically?" — null
+/// until asked.
+class AutoReportNotifier extends Notifier<bool?> {
+  @override
+  bool? build() => ref.read(userPreferencesProvider).autoReport;
+
+  void set(bool value) {
+    state = value;
+    ref.read(userPreferencesProvider).setAutoReport(value);
+  }
+}
+
+final autoReportProvider =
+    NotifierProvider<AutoReportNotifier, bool?>(AutoReportNotifier.new);
 
 // ---- User state -------------------------------------------------------------
 

@@ -47,6 +47,8 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
     final s = S.of(context);
     final locale = ref.watch(localeProvider);
     final version = ref.watch(appVersionProvider);
+    // Watched so the reporting switch appears once the remote list (which
+    // carries the relay URL) arrives.
     final updated = ref.watch(channelsProvider).value?.updated;
 
     void open(String url) =>
@@ -94,6 +96,14 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
               }),
               onTap: _updating ? null : _updateChannels,
             ),
+            if (ref.watch(reportServiceProvider).available)
+              SwitchListTile(
+                secondary: const Icon(Icons.campaign_outlined),
+                title: Text(s.autoReport),
+                subtitle: Text(s.autoReportHint),
+                value: ref.watch(autoReportProvider) ?? false,
+                onChanged: (v) => ref.read(autoReportProvider.notifier).set(v),
+              ),
             ListTile(
               leading: const Icon(Icons.info_outline),
               title: Text('${s.version} $version'),

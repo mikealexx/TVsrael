@@ -106,4 +106,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('לא ניתן לעדכן כרגע — נסו שוב מאוחר יותר'), findsOneWidget);
   });
+
+  testWidgets('settings: auto-report switch appears with a relay and persists',
+      (tester) async {
+    final withRelay = sampleConfig.replaceFirst(
+        '"schema": 2,', '"schema": 2, "reportUrl": "https://relay/report",');
+    final sp = await _pumpApp(tester, remote: withRelay);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    final toggle = find.text('דיווח אוטומטי על תקלות');
+    expect(toggle, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(sp.getBool('auto_report'), isTrue);
+  });
+
+  testWidgets('settings: no auto-report switch without a relay', (tester) async {
+    await _pumpApp(tester, remote: sampleConfig);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('דיווח אוטומטי על תקלות'), findsNothing);
+  });
 }

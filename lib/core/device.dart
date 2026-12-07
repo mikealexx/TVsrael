@@ -24,3 +24,16 @@ Future<DeviceKind> detectDeviceKind() async {
   }
   return DeviceKind.phone;
 }
+
+/// Short OS description for bug reports, e.g. "Android 12 (SDK 31)".
+Future<String> describeOs() async {
+  try {
+    if (Platform.isAndroid) {
+      final v = (await DeviceInfoPlugin().androidInfo).version;
+      return 'Android ${v.release} (SDK ${v.sdkInt})';
+    }
+  } catch (_) {
+    // Fall through.
+  }
+  return Platform.operatingSystem;
+}

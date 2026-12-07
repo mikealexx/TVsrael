@@ -52,6 +52,16 @@ class S {
   String get channelsUpToDate => _t('channelsUpToDate');
   String get channelsUpdateFailed => _t('channelsUpdateFailed');
   String get updateChannelsHint => _t('updateChannelsHint');
+  String get reportSending => _t('reportSending');
+  String get reportSent => _t('reportSent');
+  String get reportAutoSent => _t('reportAutoSent');
+  String get reportFailed => _t('reportFailed');
+  String get reportConsentTitle => _t('reportConsentTitle');
+  String get reportConsentBody => _t('reportConsentBody');
+  String get reportConsentYes => _t('reportConsentYes');
+  String get reportConsentNo => _t('reportConsentNo');
+  String get autoReport => _t('autoReport');
+  String get autoReportHint => _t('autoReportHint');
 
   static const _he = {
     'appTitle': 'TVsrael',
@@ -87,6 +97,16 @@ class S {
     'channelsUpToDate': 'רשימת הערוצים כבר מעודכנת',
     'channelsUpdateFailed': 'לא ניתן לעדכן כרגע — נסו שוב מאוחר יותר',
     'updateChannelsHint': 'מוריד את כתובות השידור העדכניות',
+    'reportSending': 'שולחים דיווח…',
+    'reportSent': 'תודה! הדיווח התקבל ונטפל בזה',
+    'reportAutoSent': 'דיווחנו על התקלה אוטומטית — נטפל בזה בהקדם',
+    'reportFailed': 'לא הצלחנו לשלוח את הדיווח — נסו שוב',
+    'reportConsentTitle': 'לדווח לנו כשערוץ לא עובד?',
+    'reportConsentBody': 'כשערוץ לא מתנגן, האפליקציה תשלח לנו דיווח קצר ואנונימי (איזה ערוץ, גרסת האפליקציה וסוג המכשיר) כדי שנוכל לתקן אותו מהר. אפשר לשנות זאת בכל עת בהגדרות.',
+    'reportConsentYes': 'כן, לדווח',
+    'reportConsentNo': 'לא תודה',
+    'autoReport': 'דיווח אוטומטי על תקלות',
+    'autoReportHint': 'דיווח אנונימי כשערוץ לא מתנגן',
     'disclaimer':
         'TVsrael מציגה שידורים חיים שהגופים המשדרים מפרסמים באופן חופשי. '
             'כל הזכויות שמורות לבעליהן.',
@@ -126,6 +146,16 @@ class S {
     'channelsUpToDate': 'Channel list is already up to date',
     'channelsUpdateFailed': "Couldn't update right now — try again later",
     'updateChannelsHint': 'Downloads the latest stream addresses',
+    'reportSending': 'Sending report…',
+    'reportSent': 'Thanks! We got the report and are on it',
+    'reportAutoSent': 'We\'ve reported this automatically — we\'re on it',
+    'reportFailed': 'Couldn\'t send the report — try again',
+    'reportConsentTitle': 'Tell us when a channel stops working?',
+    'reportConsentBody': 'When a channel won\'t play, the app will send us a short anonymous report (which channel, app version and device type) so we can fix it quickly. You can change this any time in Settings.',
+    'reportConsentYes': 'Yes, report',
+    'reportConsentNo': 'No thanks',
+    'autoReport': 'Report broken channels automatically',
+    'autoReportHint': 'Anonymous report when a channel won\'t play',
     'disclaimer':
         'TVsrael plays live streams that broadcasters publish freely. '
             'All rights belong to their respective owners.',

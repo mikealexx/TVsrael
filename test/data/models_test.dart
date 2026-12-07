@@ -75,6 +75,20 @@ void main() {
     });
   });
 
+  test('reportUrl is read from the list, https only', () {
+    Map<String, Object?> doc(Object? url) => {
+          'schema': 2,
+          'reportUrl': url,
+          'channels': [
+            {'id': 'a', 'name': 'A', 'sources': [{'url': 'https://a'}]},
+          ],
+        };
+    expect(ChannelConfig.fromJson(doc('https://r.example/report')).reportUrl,
+        'https://r.example/report');
+    expect(ChannelConfig.fromJson(doc('http://r.example')).reportUrl, isNull);
+    expect(ChannelConfig.fromJson(doc(null)).reportUrl, isNull);
+  });
+
   test('compareVersions', () {
     expect(compareVersions('3.0.0', '3.0.0'), 0);
     expect(compareVersions('3.10.0', '3.9.9'), greaterThan(0));

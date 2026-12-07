@@ -13,6 +13,7 @@ import '../../core/constants.dart';
 import '../../core/device.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../data/report_service.dart';
 import '../../l10n/strings.dart';
 import '../../state/providers.dart';
 import '../../widgets/channel_logo.dart';
@@ -44,6 +45,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Timer? _infoTimer;
   Timer? _controlsTimer;
   int _shownChannel = -1;
+
+  PlaybackPhase? _lastPhase;
+  _ReportState _reportState = _ReportState.idle;
+  bool _consentAsked = false; // ask at most once per session
+  final _retryFocus = FocusNode(debugLabel: 'retry');
 
   bool get _isTv => ref.read(deviceKindProvider) == DeviceKind.tv;
 
@@ -89,6 +95,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     WidgetsBinding.instance.removeObserver(this);
     _infoTimer?.cancel();
     _controlsTimer?.cancel();
+    _retryFocus.dispose();
     _playback
       ..removeListener(_onPlaybackChanged)
       ..dispose();
@@ -115,7 +122,95 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_playback.channelIndex != _shownChannel) {
       _shownChannel = _playback.channelIndex;
       ref.read(lastChannelProvider.notifier).set(_playback.channel.id);
+      _reportState = _ReportState.idle;
       _flashInfo();
+    }
+    final phase = _playback.phase;
+    if (phase != _lastPhase) {
+      _lastPhase = phase;
+      if (phase == PlaybackPhase.error) _onChannelFailed();
+    }
+  }
+
+  // ---- Reporting -------------------------------------------------------------
+
+  /// Every source failed (and a fresh channel list didn't help): tell the
+  /// maintainer, if the user agreed to automatic reports.
+  void _onChannelFailed() {
+    // Discovery-only builds fail static-only channels on purpose.
+    if (discoveryOnly) return;
+    if (!ref.read(reportServiceProvider).available) return;
+    switch (ref.read(autoReportProvider)) {
+      case true:
+        _sendReport(automatic: true);
+      case null when !_consentAsked:
+        _consentAsked = true;
+        _askConsent();
+      default:
+        break;
+    }
+  }
+
+  Future<void> _askConsent() async {
+    final s = S.of(context);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.campaign_outlined),
+        title: Text(s.reportConsentTitle),
+        content: Text(s.reportConsentBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.reportConsentNo),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.reportConsentYes),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || yes == null) return; // dismissed: ask again next time
+    ref.read(autoReportProvider.notifier).set(yes);
+    if (yes && _playback.phase == PlaybackPhase.error) {
+      _sendReport(automatic: true);
+    }
+  }
+
+  String get _platform => switch (Platform.operatingSystem) {
+        'android' => _isTv ? 'android-tv' : 'android-phone',
+        'linux' => 'linux',
+        _ => 'other',
+      };
+
+  Future<void> _sendReport({required bool automatic}) async {
+    final channel = _playback.channel;
+    setState(() => _reportState = _ReportState.sending);
+    final result = await ref.read(reportServiceProvider).send(ChannelReport(
+          channelId: channel.id,
+          appVersion: ref.read(appVersionProvider),
+          platform: _platform,
+          osVersion: ref.read(osVersionProvider),
+          sources: channel.sources.length,
+          error: _playback.lastError?.toString(),
+          automatic: automatic,
+        ));
+    if (!mounted || _playback.channel.id != channel.id) return;
+    setState(() => _reportState = switch (result) {
+          ReportResult.sent || ReportResult.alreadyReported =>
+            automatic ? _ReportState.autoSent : _ReportState.sent,
+          // An automatic attempt failing quietly leaves the button usable.
+          ReportResult.failed when automatic => _ReportState.idle,
+          ReportResult.failed => _ReportState.failed,
+          ReportResult.unavailable => _ReportState.idle,
+        });
+    // The report button is replaced by a message: keep D-pad focus alive.
+    if (_reportState case _ReportState.sent || _ReportState.autoSent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _retryFocus.context != null) _retryFocus.requestFocus();
+      });
     }
   }
 
@@ -182,6 +277,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _report() {
+    if (ref.read(reportServiceProvider).available) {
+      _sendReport(automatic: false);
+    } else {
+      _openIssueForm();
+    }
+  }
+
+  /// Fallback when no relay is configured: GitHub's new-issue form.
+  void _openIssueForm() {
     final ch = _playback.channel;
     final version = ref.read(appVersionProvider);
     final body = '''
@@ -253,6 +357,8 @@ Steps to Reproduce:
                     _ErrorCard(
                       onRetry: _playback.retry,
                       onReport: _report,
+                      reportState: _reportState,
+                      retryFocus: _retryFocus,
                     ),
                   _ChannelInfo(
                     visible: _showInfo || _showControls,
@@ -450,10 +556,19 @@ class _TouchControls extends StatelessWidget {
   }
 }
 
+enum _ReportState { idle, sending, sent, autoSent, failed }
+
 class _ErrorCard extends StatelessWidget {
-  const _ErrorCard({required this.onRetry, required this.onReport});
+  const _ErrorCard({
+    required this.onRetry,
+    required this.onReport,
+    required this.reportState,
+    required this.retryFocus,
+  });
   final VoidCallback onRetry;
   final VoidCallback onReport;
+  final _ReportState reportState;
+  final FocusNode retryFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -481,16 +596,53 @@ class _ErrorCard extends StatelessWidget {
           Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.center, children: [
             FilledButton.icon(
               autofocus: true,
+              focusNode: retryFocus,
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
               label: Text(s.retry),
             ),
-            OutlinedButton.icon(
-              onPressed: onReport,
-              icon: const Icon(Icons.flag_outlined),
-              label: Text(s.reportBroken),
-            ),
+            if (reportState
+                case _ReportState.idle ||
+                    _ReportState.sending ||
+                    _ReportState.failed)
+              OutlinedButton.icon(
+                onPressed:
+                    reportState == _ReportState.sending ? null : onReport,
+                icon: reportState == _ReportState.sending
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.flag_outlined),
+                label: Text(reportState == _ReportState.sending
+                    ? s.reportSending
+                    : s.reportBroken),
+              ),
           ]),
+          if (switch (reportState) {
+            _ReportState.sent => s.reportSent,
+            _ReportState.autoSent => s.reportAutoSent,
+            _ReportState.failed => s.reportFailed,
+            _ => null,
+          }
+              case final message?) ...[
+            const SizedBox(height: 16),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(
+                reportState == _ReportState.failed
+                    ? Icons.error_outline_rounded
+                    : Icons.check_circle_rounded,
+                size: 20,
+                color: reportState == _ReportState.failed
+                    ? Colors.orangeAccent
+                    : Colors.greenAccent,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(message,
+                    style: const TextStyle(color: Colors.white70)),
+              ),
+            ]),
+          ],
         ]),
       ),
     );

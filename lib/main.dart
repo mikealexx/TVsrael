@@ -14,10 +14,11 @@ Future<void> main() async {
   // app can be run and tested on the desktop. Android keeps ExoPlayer.
   VideoPlayerMediaKit.ensureInitialized(linux: true);
 
-  final (prefs, kind, info) = await (
+  final (prefs, kind, info, os) = await (
     SharedPreferences.getInstance(),
     detectDeviceKind(),
     PackageInfo.fromPlatform(),
+    describeOs(),
   ).wait;
 
   runApp(
@@ -26,6 +27,7 @@ Future<void> main() async {
         sharedPreferencesProvider.overrideWithValue(prefs),
         deviceKindProvider.overrideWithValue(kind),
         appVersionProvider.overrideWithValue(info.version),
+        osVersionProvider.overrideWithValue(os),
       ],
       child: const TVsraelApp(),
     ),
