@@ -1,62 +1,128 @@
 # TVsrael
 
-Welcome to TVsrael, your go-to app for accessing all major free Israeli TV channels in one convenient place.
+All the free, publicly available Israeli TV channels in one app, for Android phones and Android TV.
+
+## Channels
+
+| Channel | |
+| --- | --- |
+| Kan 11 · Keshet 12 · Reshet 13 · Now 14 | General |
+| i24NEWS · Knesset Channel | News |
+| Channel 9 · Makan 33 | General |
+| Kan Educational | Kids |
+
+The list comes from [`assets/channels.json`](assets/channels.json) on `main`, so most fixes don't need a new release (see [Fixing a channel](#fixing-a-channel)).
 
 ## Features
 
-- **Comprehensive Channel List**: Access to all major free Israeli TV channels, including news, entertainment, and more.
-- **Live Streaming**: High-quality live streaming for all channels with adaptive streaming to ensure smooth playback.
-- **User-Friendly Interface**: Intuitive and clean UI designed for easy browsing and channel selection.
-- **Multi-Device Support**: Optimized for both smartphones and tablets, and TVs, providing a consistent experience across different screen sizes.
+- **One app for phone and TV.** It detects Android TV and switches to a remote-friendly layout.
+- **Remote control support.** Navigate with the D-pad, press OK to play, and use **Up/Down** or **CH+/CH−** to change channel while watching. The **Menu** key adds a channel to favorites.
+- **Favorites and "continue watching".** Long-press a channel to add it to favorites. The last channel you watched is one tap (or one OK press) away.
+- **Automatic failover.** Each channel can have several stream sources. If one fails or stalls, the player moves to the next one.
+- **Self-updating channel list.** The list is downloaded from GitHub on launch and cached. It works offline using the cached or bundled copy.
+- **Picture-in-picture on phones**, plus swipe up/down to change channel.
+- **Hebrew-first interface** (right-to-left), with English available in Settings.
 
-## Installation
+## Install
 
-To install the TVsrael app, follow these steps:
+1. Download the latest `TVsrael-*.apk` from [Releases](https://github.com/mikealexx/TVsrael/releases/latest).
+2. Open it on your device and allow installing from unknown sources if asked.
+   - **Android TV:** use an app like *Downloader* or *Send Files to TV* to get the APK onto the TV.
+3. **Upgrading from v2.x:** uninstall the old app first. v3 is a full rewrite, signed with a different key.
 
-1. **Download the APK**:
-   - Visit the [Releases](https://github.com/mikealexx/TVsrael/releases) page to download the latest version of the TVsrael APK.
+Requires Android 7.0 (API 24) or newer.
 
-2. **Install the APK**:
-   - Transfer the downloaded APK to your Android device.
-   - Open the APK file on your device and follow the on-screen instructions to install the app.
-   - You may need to enable installation from unknown sources in your device settings.
+## Fixing a channel
 
-## Usage
+Stream URLs change. When a channel breaks:
 
-1. **Open the App**:
-   - Launch the TVsrael app from your device’s app drawer.
+1. Run the health check from the repo root (from an Israeli connection if possible):
 
-2. **Browse Channels**:
-   - Navigate through the organized channel list to find your desired TV channel.
+   ```sh
+   dart run tool/health_check.dart
+   ```
 
-3. **Live Stream**:
-   - Tap on any channel to start live streaming.
+   A scheduled GitHub Action also runs it every day and opens an issue when a channel is down.
+2. Find the current stream URL. Open the broadcaster's live page in a desktop browser, open DevTools → Network, filter by `m3u8`, and start the player.
+3. Edit the channel's `sources` in [`assets/channels.json`](assets/channels.json) and push to `main`. Installed apps pick up the change on their next launch.
 
-4. **Add to Favorites**:
-   - Long-press on a channel to add it to your favorites for quick access.
+### `channels.json` format
 
-## Screenshots
+```jsonc
+{
+  "schema": 2,
+  "minAppVersion": "3.0.0",        // apps older than this show an "update available" banner
+  "channels": [
+    {
+      "id": "kan11",                // stable id (used for favorites); never change it
+      "number": 11,                 // shown in the player overlay
+      "name": { "he": "כאן 11", "en": "Kan 11" },
+      "logo": "logos/kan11.png",    // path under assets/ (bundled + served from GitHub) or a full URL
+      "category": "general",
+      "sources": [                  // tried in order until one plays
+        {
+          "url": "https://.../playlist.m3u8",
+          "headers": { "Referer": "https://www.kan.org.il/" }
+        },
+        {
+          // Find the current URL on a web page at play time (regex; group 1 or the whole match).
+          // "url" above it is used as a fallback if the page changes.
+          "scrape": { "page": "https://...", "pattern": "data-hls-url=\"([^\"]+)\"" },
+          "url": "https://.../fallback.m3u8",
+          // Optional token provider applied to the final URL.
+          "auth": "mako"
+        }
+      ]
+    }
+  ]
+}
+```
 
-![Channel List](screenshots/channel_list.png)
-![Live Stream](screenshots/live_stream.png)
+Available `auth` providers: `mako` (Keshet 12's Akamai token, the same one mako.co.il's own player requests).
 
-## Future Updates
-In the future, more channels are planned to be added - mainly sports, so when you are in the Miluim, you can easily watch soccer matches with your team.
+> The root `channels.json` is the old v2 format. Installed v2 apps still download it, so it's kept as is. v3 reads only `assets/channels.json`.
 
-Unfortunately due to copyrights, the version with the expended channel list won't be added to the play store, but you will still be able to get the application on the [release page](https://github.com/mikealexx/TVsrael/releases).
+## Development
+
+Built with Flutter (see `pubspec.yaml` for the SDK version).
+
+```sh
+flutter pub get
+flutter run -d linux                               # desktop, phone layout
+flutter run -d linux --dart-define=TVSRAEL_TV=true # desktop, TV layout (arrows, Enter, Menu key)
+flutter run                                        # Android device/emulator
+flutter test                                       # unit + widget tests
+flutter build apk --release
+```
+
+Running on the Linux desktop is the quickest way to develop. It uses libmpv for playback (through `video_player_media_kit`), so install it first: `sudo apt install libmpv-dev`. Android builds still use ExoPlayer.
+
+Project layout:
+
+```text
+lib/
+  core/       constants, theme, HTTP client, TV detection
+  data/       channel config models, repository (remote → cache → bundled), stream resolver
+  state/      Riverpod providers (channels, favorites, last channel, language)
+  features/
+    home/     channel grid, settings
+    player/   player screen + PlaybackController (failover, stall detection, zapping)
+  l10n/       Hebrew/English strings
+tool/health_check.dart   stream checker used by CI
+```
+
+**Releases:** push a tag like `v3.0.0` and CI builds and publishes the APK. For a stable signing key across releases, add the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` repository secrets (see `.github/workflows/ci.yml`). Without them, release APKs are debug-signed.
+
+The previous native Android (Java) version is preserved under the `v2-legacy` tag and the `play_store_*` / `non_play_store_*` branches.
 
 ## Privacy Policy
 
-We do not collect any personal information from users. For more details, please refer to our [Privacy Policy](PRIVACY.md).
+TVsrael doesn't collect any personal information. See the [Privacy Policy](PRIVACY.md).
 
-## Contact Us
+## Contact
 
-If you have any questions, feedback, or issues, please contact us at [mikealexx97@gmail.com](mailto:mikealexx97@gmail.com).
+Questions, feedback or a broken channel? [Open an issue](https://github.com/mikealexx/TVsrael/issues) or email [mikealexx97@gmail.com](mailto:mikealexx97@gmail.com).
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
----
-
-#### The TVsrael App Development Team
+MIT. See [LICENSE](LICENSE). Channel names and logos belong to their respective owners.

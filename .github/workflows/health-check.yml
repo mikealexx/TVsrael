@@ -1,0 +1,72 @@
+name: Stream health check
+
+# Tests every stream in assets/channels.json once a day and keeps a single
+# "Stream health" issue open while any channel is down.
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # 08:00/09:00 Israel time
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [assets/channels.json]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Check streams
+        id: check
+        continue-on-error: true
+        run: dart run tool/health_check.dart --report report.md
+
+      - run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, update or close the health issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.check.outcome }}
+        run: |
+          TITLE="bug: one or more channels fail the daily stream health check"
+          NUMBER=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
+          if [ "$OUTCOME" = "success" ]; then
+            if [ -n "$NUMBER" ]; then
+              gh issue comment "$NUMBER" --body-file report.md
+              gh issue close "$NUMBER" --comment "All channels are working again."
+            fi
+          elif [ -n "$NUMBER" ]; then
+            gh issue comment "$NUMBER" --body-file report.md
+          else
+            {
+              echo "The scheduled stream health check found channels where every stream source fails."
+              echo
+              echo "Expected Behavior:"
+              echo "Every channel in assets/channels.json has at least one source that returns a playable HLS playlist."
+              echo
+              echo "Current Behavior:"
+              echo "The channels marked 🔴 below have no working source, so they won't play in the app."
+              echo
+              echo "Steps to Reproduce:"
+              echo "1. Run \`dart run tool/health_check.dart\` from the repo root (ideally from an Israeli IP)"
+              echo "2. Or open TVsrael and select one of the channels marked 🔴"
+              echo
+              echo "Suggested Fix / Context (OPTIONAL):"
+              echo "Find the channel's current stream URL on the broadcaster's live page and update its sources in assets/channels.json. Installed apps pick up the change on next launch, so no release is needed."
+              echo
+              cat report.md
+            } > issue.md
+            gh issue create --title "$TITLE" --body-file issue.md
+          fi

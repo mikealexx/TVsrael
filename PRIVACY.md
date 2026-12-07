@@ -1,6 +1,6 @@
 # Privacy Policy for TVsrael App
 
-#### Last Updated: 06.14.2024
+#### Last Updated: 06.12.2026
 
 ---
 
@@ -9,6 +9,10 @@ Welcome to the TVsrael App ("we", "our", "us"). This Privacy Policy outlines our
 
 ## Information Collection
 We do not collect any personal information from users. The app provides access to publicly available TV streams found on the internet and does not require any user registration or personal data.
+
+Your favorite channels, last watched channel and language are stored only on your device and are never sent anywhere.
+
+When you open the app it downloads the channel list from GitHub (github.com / raw.githubusercontent.com), and when you play a channel the stream is loaded directly from that broadcaster's servers. These services may see your IP address as part of any normal internet request, under their own privacy policies.
 
 ## Information Usage
 Since we do not collect any personal information, we do not use or share your information with any third parties. The app solely serves as a platform to aggregate and display publicly available TV streams.

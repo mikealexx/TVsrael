@@ -1,0 +1,42 @@
+name: tvsrael
+description: "Free Israeli TV channels for Android phones and Android TV."
+publish_to: 'none'
+
+# versionCode (after +) must stay above v2's 2103.
+version: 3.0.0+3000
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.12.0
+  intl: ^0.20.3
+
+  flutter_riverpod: ^3.5.0
+  dio: ^5.11.1
+  shared_preferences: ^2.5.6
+  video_player: ^2.14.1
+  wakelock_plus: ^1.8.2
+  device_info_plus: ^13.3.0
+  url_launcher: ^6.3.3
+  package_info_plus: ^10.2.2
+  floating: ^6.0.0
+  video_player_media_kit: ^2.0.0
+  media_kit_libs_linux: ^1.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  mocktail: ^1.0.5
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/channels.json
+    - assets/logos/
+    - assets/images/

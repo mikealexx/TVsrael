@@ -1,0 +1,115 @@
+import 'package:material_ui/material_ui.dart';
+
+/// App strings in Hebrew (default) and English.
+///
+/// Kept as a plain Dart map rather than ARB + codegen: the app has a few
+/// dozen strings and this keeps the build simple.
+class S {
+  const S._(this._lang);
+
+  final String _lang;
+
+  static const supportedLocales = [Locale('he'), Locale('en')];
+
+  static S of(BuildContext context) =>
+      S._(Localizations.localeOf(context).languageCode == 'en' ? 'en' : 'he');
+
+  String get languageCode => _lang;
+
+  String _t(String key) => (_lang == 'en' ? _en : _he)[key] ?? _he[key] ?? key;
+
+  String get appTitle => _t('appTitle');
+  String get allChannels => _t('allChannels');
+  String get favorites => _t('favorites');
+  String get continueWatching => _t('continueWatching');
+  String get addedToFavorites => _t('addedToFavorites');
+  String get removedFromFavorites => _t('removedFromFavorites');
+  String get favoritesHint => _t('favoritesHint');
+  String get pressBackAgain => _t('pressBackAgain');
+  String get updateAvailable => _t('updateAvailable');
+  String get download => _t('download');
+  String get loadError => _t('loadError');
+  String get retry => _t('retry');
+  String get settings => _t('settings');
+  String get language => _t('language');
+  String get about => _t('about');
+  String get version => _t('version');
+  String get sourceCode => _t('sourceCode');
+  String get privacyPolicy => _t('privacyPolicy');
+  String get playbackError => _t('playbackError');
+  String get playbackErrorDetails => _t('playbackErrorDetails');
+  String get reportBroken => _t('reportBroken');
+  String get back => _t('back');
+  String get pictureInPicture => _t('pictureInPicture');
+  String get nextChannel => _t('nextChannel');
+  String get previousChannel => _t('previousChannel');
+  String get playPause => _t('playPause');
+  String get live => _t('live');
+  String get disclaimer => _t('disclaimer');
+
+  static const _he = {
+    'appTitle': 'TVsrael',
+    'allChannels': 'כל הערוצים',
+    'favorites': 'מועדפים',
+    'continueWatching': 'המשך צפייה',
+    'addedToFavorites': 'נוסף למועדפים',
+    'removedFromFavorites': 'הוסר מהמועדפים',
+    'favoritesHint': 'לחיצה ארוכה על ערוץ מוסיפה אותו למועדפים',
+    'pressBackAgain': 'לחצו שוב על חזור כדי לצאת',
+    'updateAvailable': 'גרסה חדשה של TVsrael זמינה',
+    'download': 'הורדה',
+    'loadError': 'לא ניתן לטעון את רשימת הערוצים',
+    'retry': 'נסו שוב',
+    'settings': 'הגדרות',
+    'language': 'שפה',
+    'about': 'אודות',
+    'version': 'גרסה',
+    'sourceCode': 'קוד מקור ב-GitHub',
+    'privacyPolicy': 'מדיניות פרטיות',
+    'playbackError': 'הערוץ אינו זמין כרגע',
+    'playbackErrorDetails': 'ניסינו את כל מקורות השידור ואף אחד מהם לא עבד.',
+    'reportBroken': 'דיווח על תקלה',
+    'back': 'חזרה',
+    'pictureInPicture': 'תמונה בתוך תמונה',
+    'nextChannel': 'הערוץ הבא',
+    'previousChannel': 'הערוץ הקודם',
+    'playPause': 'הפעלה/השהיה',
+    'live': 'שידור חי',
+    'disclaimer':
+        'TVsrael מציגה שידורים חיים שהגופים המשדרים מפרסמים באופן חופשי. '
+            'כל הזכויות שמורות לבעליהן.',
+  };
+
+  static const _en = {
+    'appTitle': 'TVsrael',
+    'allChannels': 'All channels',
+    'favorites': 'Favorites',
+    'continueWatching': 'Continue watching',
+    'addedToFavorites': 'Added to favorites',
+    'removedFromFavorites': 'Removed from favorites',
+    'favoritesHint': 'Long-press a channel to add it to favorites',
+    'pressBackAgain': 'Press back again to exit',
+    'updateAvailable': 'A new version of TVsrael is available',
+    'download': 'Download',
+    'loadError': 'Could not load the channel list',
+    'retry': 'Retry',
+    'settings': 'Settings',
+    'language': 'Language',
+    'about': 'About',
+    'version': 'Version',
+    'sourceCode': 'Source code on GitHub',
+    'privacyPolicy': 'Privacy policy',
+    'playbackError': 'This channel is unavailable right now',
+    'playbackErrorDetails': 'We tried every stream source and none of them worked.',
+    'reportBroken': 'Report a problem',
+    'back': 'Back',
+    'pictureInPicture': 'Picture-in-picture',
+    'nextChannel': 'Next channel',
+    'previousChannel': 'Previous channel',
+    'playPause': 'Play/Pause',
+    'live': 'LIVE',
+    'disclaimer':
+        'TVsrael plays live streams that broadcasters publish freely. '
+            'All rights belong to their respective owners.',
+  };
+}
