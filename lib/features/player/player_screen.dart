@@ -55,6 +55,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       channels: widget.channels,
       initialIndex: widget.initialIndex,
       resolver: ref.read(streamResolverProvider),
+      cache: ref.read(resolvedCacheProvider),
+      refreshChannels: _refreshChannels,
+      skipStaticSources: discoveryOnly,
     )..addListener(_onPlaybackChanged);
     // Start after the first frame: starting notifies listeners, which update
     // providers, and Riverpod forbids that while the tree is building.
@@ -71,6 +74,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         if (mounted) setState(() => _pipAvailable = v);
       });
     }
+  }
+
+  /// Called by the controller when every source failed: maybe the list on
+  /// GitHub already has a fix.
+  Future<List<Channel>?> _refreshChannels() async {
+    final outcome = await ref.read(channelsProvider.notifier).refresh();
+    if (outcome == RefreshOutcome.failed || !mounted) return null;
+    return ref.read(channelsProvider).value?.channels;
   }
 
   @override

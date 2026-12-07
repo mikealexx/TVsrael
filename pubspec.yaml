@@ -27,6 +27,12 @@ dependencies:
   floating: ^6.0.0
   video_player_media_kit: ^2.0.0
   media_kit_libs_linux: ^1.2.1
+  # WebView sniffer (Android only). We depend on the Android implementation
+  # directly rather than the umbrella `flutter_inappwebview` package so the
+  # Linux build doesn't require WPE WebKit. Beta: the stable Android plugin
+  # (1.1.x) fails to build with the current Android Gradle Plugin.
+  flutter_inappwebview_android: 1.2.0-beta.3
+  flutter_inappwebview_platform_interface: 1.4.0-beta.3
 
 dev_dependencies:
   flutter_test:

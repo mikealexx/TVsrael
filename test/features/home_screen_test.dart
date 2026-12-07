@@ -15,6 +15,7 @@ Future<SharedPreferences> _pumpApp(
   WidgetTester tester, {
   DeviceKind kind = DeviceKind.phone,
   Map<String, Object> prefs = const {},
+  String? remote,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
@@ -23,7 +24,9 @@ Future<SharedPreferences> _pumpApp(
       sharedPreferencesProvider.overrideWithValue(sp),
       deviceKindProvider.overrideWithValue(kind),
       channelRepositoryProvider.overrideWithValue(ChannelRepository(
-        dio: fakeDio({}),
+        dio: fakeDio({
+          if (remote != null) 'https://remote': (_) => (200, remote),
+        }),
         prefs: sp,
         loadBundled: () async => sampleConfig,
         remoteUrl: 'https://remote/channels.json',
@@ -84,5 +87,23 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
     await tester.pumpAndSettle();
     expect(sp.getStringList('favorites'), ['a']);
+  });
+
+  testWidgets('settings: update channel list reports the result', (tester) async {
+    await _pumpApp(tester, remote: sampleConfig);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('עדכון רשימת הערוצים'));
+    await tester.pumpAndSettle();
+    expect(find.text('רשימת הערוצים כבר מעודכנת'), findsOneWidget);
+  });
+
+  testWidgets('settings: failed update says so', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('עדכון רשימת הערוצים'));
+    await tester.pumpAndSettle();
+    expect(find.text('לא ניתן לעדכן כרגע — נסו שוב מאוחר יותר'), findsOneWidget);
   });
 }

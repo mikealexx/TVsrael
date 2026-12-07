@@ -47,22 +47,36 @@ Future<void> main(List<String> args) async {
   for (final channel in config.channels) {
     final results = <String>[];
     var working = 0;
+    var checked = 0;
     for (var i = 0; i < channel.sources.length; i++) {
-      final error = await _check(dio, resolver, channel.sources[i]);
+      final source = channel.sources[i];
+      // The WebView sniff step only runs on Android; here we can only check
+      // the source's fallback URL.
+      final note = source.sniff != null ? ' (WebView step not checked)' : '';
+      final error = await _check(dio, resolver, source);
+      if (error == _skipped) {
+        results.add('⏭ #${i + 1}: needs an Android WebView, not checked');
+        continue;
+      }
+      checked++;
       if (error == null) {
         working++;
-        results.add('✅ #${i + 1}');
+        results.add('✅ #${i + 1}$note');
       } else {
-        results.add('❌ #${i + 1}: $error');
+        results.add('❌ #${i + 1}: $error$note');
       }
     }
     final name = '${channel.nameFor('en')} (`${channel.id}`)';
-    if (working == 0) {
+    if (checked > 0 && working == 0) {
       brokenChannels.add(name);
-    } else if (working < channel.sources.length) {
+    } else if (working < checked) {
       degraded++;
     }
-    final status = working == 0 ? '🔴' : (working < channel.sources.length ? '🟡' : '🟢');
+    final status = checked == 0
+        ? '⚪'
+        : working == 0
+            ? '🔴'
+            : (working < checked ? '🟡' : '🟢');
     rows.add('| $status | $name | ${results.join('<br>')} |');
     stdout.writeln('$status $name\n    ${results.join('\n    ')}');
   }
@@ -88,7 +102,10 @@ Future<void> main(List<String> args) async {
   exit(brokenChannels.isEmpty ? 0 : 1);
 }
 
-/// Returns null if the source plays, otherwise a short reason.
+const _skipped = '__skipped__';
+
+/// Returns null if the source plays, [_skipped] if it can't be checked here,
+/// otherwise a short reason.
 Future<String?> _check(Dio dio, StreamResolver resolver, StreamSource source) async {
   try {
     final stream = await resolver.resolve(source);
@@ -106,6 +123,8 @@ Future<String?> _check(Dio dio, StreamResolver resolver, StreamSource source) as
     final variantUrl = Uri.parse(master.$3!).resolve(variant).toString();
     final v = await _fetchPlaylist(dio, variantUrl, stream.headers);
     return v.$1 == null ? null : 'variant: ${v.$1}';
+  } on SniffUnavailableException {
+    return _skipped;
   } catch (e) {
     final msg = e.toString().split('\n').first;
     return msg.length > 120 ? '${msg.substring(0, 120)}…' : msg;

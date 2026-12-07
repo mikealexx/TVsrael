@@ -1,12 +1,15 @@
 {
   "schema": 2,
   "minAppVersion": "3.0.0",
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "channels": [
     {
       "id": "kan11",
       "number": 11,
-      "name": { "he": "כאן 11", "en": "Kan 11" },
+      "name": {
+        "he": "כאן 11",
+        "en": "Kan 11"
+      },
       "logo": "logos/kan11.png",
       "category": "general",
       "sources": [
@@ -15,14 +18,20 @@
         },
         {
           "url": "https://kan11w.media.kan.org.il/hls/live/2105694/2105694/source1_4k/chunklist.m3u8",
-          "headers": { "Referer": "https://www.kan.org.il/", "Origin": "https://www.kan.org.il" }
+          "headers": {
+            "Referer": "https://www.kan.org.il/",
+            "Origin": "https://www.kan.org.il"
+          }
         }
       ]
     },
     {
       "id": "keshet12",
       "number": 12,
-      "name": { "he": "קשת 12", "en": "Keshet 12" },
+      "name": {
+        "he": "קשת 12",
+        "en": "Keshet 12"
+      },
       "logo": "logos/keshet12.png",
       "category": "general",
       "sources": [
@@ -33,26 +42,42 @@
           },
           "url": "https://mako-streaming.akamaized.net/stream/hls/live/20000821/k12rh-dvr/index.m3u8?b-in-range=0-800",
           "auth": "mako",
-          "headers": { "Referer": "https://www.mako.co.il/", "Origin": "https://www.mako.co.il" }
+          "headers": {
+            "Referer": "https://www.mako.co.il/",
+            "Origin": "https://www.mako.co.il"
+          }
         }
       ]
     },
     {
       "id": "reshet13",
       "number": 13,
-      "name": { "he": "רשת 13", "en": "Reshet 13" },
+      "name": {
+        "he": "רשת 13",
+        "en": "Reshet 13"
+      },
       "logo": "logos/reshet13.png",
       "category": "general",
       "sources": [
         {
           "url": "https://d2xg1g9o5vns8m.cloudfront.net/out/v1/0855d703f7d5436fae6a9c7ce8ca5075/index.m3u8"
+        },
+        {
+          "sniff": {
+            "page": "https://13tv.co.il/live/",
+            "match": "cloudfront\\.net/out/v1/[0-9a-f]+/index\\.m3u8"
+          },
+          "url": "https://d198ztbnlup2iq.cloudfront.net/out/v1/850e31c0e6fa4d94a44d6ccd63e4b400/index.m3u8"
         }
       ]
     },
     {
       "id": "now14",
       "number": 14,
-      "name": { "he": "עכשיו 14", "en": "Now 14" },
+      "name": {
+        "he": "עכשיו 14",
+        "en": "Now 14"
+      },
       "logo": "logos/now14.png",
       "category": "general",
       "sources": [
@@ -67,11 +92,18 @@
     {
       "id": "i24news",
       "number": 15,
-      "name": { "he": "i24NEWS", "en": "i24NEWS" },
+      "name": {
+        "he": "i24NEWS",
+        "en": "i24NEWS"
+      },
       "logo": "logos/i24news.png",
       "category": "news",
       "sources": [
         {
+          "scrape": {
+            "page": "https://www.i24news.tv/he/tv/live",
+            "pattern": "https://i24newshebrew-cdn\\.encoders\\.immergo\\.tv/[^\"'&\\s<>]+?\\.m3u8"
+          },
           "url": "https://i24newshebrew-cdn.encoders.immergo.tv/master.m3u8"
         }
       ]
@@ -79,7 +111,10 @@
     {
       "id": "channel9",
       "number": 9,
-      "name": { "he": "ערוץ 9", "en": "Channel 9" },
+      "name": {
+        "he": "ערוץ 9",
+        "en": "Channel 9"
+      },
       "logo": "logos/channel9.png",
       "category": "general",
       "sources": [
@@ -91,10 +126,20 @@
     {
       "id": "knesset",
       "number": 99,
-      "name": { "he": "ערוץ הכנסת", "en": "Knesset Channel" },
+      "name": {
+        "he": "ערוץ הכנסת",
+        "en": "Knesset Channel"
+      },
       "logo": "logos/knesset.png",
       "category": "news",
       "sources": [
+        {
+          "scrape": {
+            "page": "https://www.knesset.tv/live",
+            "pattern": "https://[a-z0-9.-]+\\.gostreaming\\.tv/[^\"'&\\s<>?]+\\.m3u8"
+          },
+          "url": "https://kneset.gostreaming.tv/p2-kneset/_definst_/myStream/playlist.m3u8"
+        },
         {
           "url": "https://contact.gostreaming.tv/Knesset/index.m3u8"
         }
@@ -103,7 +148,10 @@
     {
       "id": "makan33",
       "number": 33,
-      "name": { "he": "מכאן 33", "en": "Makan 33" },
+      "name": {
+        "he": "מכאן 33",
+        "en": "Makan 33"
+      },
       "logo": "logos/makan33.png",
       "category": "general",
       "sources": [
@@ -112,14 +160,20 @@
         },
         {
           "url": "https://makan.media.kan.org.il/hls/live/2024680/2024680/source1_4k/chunklist.m3u8",
-          "headers": { "Referer": "https://www.kan.org.il/", "Origin": "https://www.kan.org.il" }
+          "headers": {
+            "Referer": "https://www.kan.org.il/",
+            "Origin": "https://www.kan.org.il"
+          }
         }
       ]
     },
     {
       "id": "kan_edu",
       "number": 23,
-      "name": { "he": "כאן חינוכית", "en": "Kan Educational" },
+      "name": {
+        "he": "כאן חינוכית",
+        "en": "Kan Educational"
+      },
       "logo": "logos/kan_edu.png",
       "category": "kids",
       "sources": [

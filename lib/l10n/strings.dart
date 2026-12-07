@@ -46,6 +46,12 @@ class S {
   String get playPause => _t('playPause');
   String get live => _t('live');
   String get disclaimer => _t('disclaimer');
+  String get updateChannels => _t('updateChannels');
+  String get updatingChannels => _t('updatingChannels');
+  String get channelsUpdated => _t('channelsUpdated');
+  String get channelsUpToDate => _t('channelsUpToDate');
+  String get channelsUpdateFailed => _t('channelsUpdateFailed');
+  String get updateChannelsHint => _t('updateChannelsHint');
 
   static const _he = {
     'appTitle': 'TVsrael',
@@ -75,6 +81,12 @@ class S {
     'previousChannel': 'הערוץ הקודם',
     'playPause': 'הפעלה/השהיה',
     'live': 'שידור חי',
+    'updateChannels': 'עדכון רשימת הערוצים',
+    'updatingChannels': 'מעדכן…',
+    'channelsUpdated': 'רשימת הערוצים עודכנה',
+    'channelsUpToDate': 'רשימת הערוצים כבר מעודכנת',
+    'channelsUpdateFailed': 'לא ניתן לעדכן כרגע — נסו שוב מאוחר יותר',
+    'updateChannelsHint': 'מוריד את כתובות השידור העדכניות',
     'disclaimer':
         'TVsrael מציגה שידורים חיים שהגופים המשדרים מפרסמים באופן חופשי. '
             'כל הזכויות שמורות לבעליהן.',
@@ -108,6 +120,12 @@ class S {
     'previousChannel': 'Previous channel',
     'playPause': 'Play/Pause',
     'live': 'LIVE',
+    'updateChannels': 'Update channel list',
+    'updatingChannels': 'Updating…',
+    'channelsUpdated': 'Channel list updated',
+    'channelsUpToDate': 'Channel list is already up to date',
+    'channelsUpdateFailed': "Couldn't update right now — try again later",
+    'updateChannelsHint': 'Downloads the latest stream addresses',
     'disclaimer':
         'TVsrael plays live streams that broadcasters publish freely. '
             'All rights belong to their respective owners.',

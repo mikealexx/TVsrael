@@ -19,7 +19,8 @@ The list comes from [`assets/channels.json`](assets/channels.json) on `main`, so
 - **Remote control support.** Navigate with the D-pad, press OK to play, and use **Up/Down** or **CH+/CH−** to change channel while watching. The **Menu** key adds a channel to favorites.
 - **Favorites and "continue watching".** Long-press a channel to add it to favorites. The last channel you watched is one tap (or one OK press) away.
 - **Automatic failover.** Each channel can have several stream sources. If one fails or stalls, the player moves to the next one.
-- **Self-updating channel list.** The list is downloaded from GitHub on launch and cached. It works offline using the cached or bundled copy.
+- **Finds moved streams by itself.** For some channels the app reads the broadcaster's live page to get the current stream address. For sites that hide it, it can open the page in a hidden browser and catch the address the site's own player uses (Android). The last address that worked is remembered so the next tune-in is fast.
+- **Self-updating channel list.** The list is downloaded from GitHub on launch, when the app comes back to the foreground after 30 minutes, and from **Settings → Update channel list**. If a channel fails completely, the app also checks GitHub for a fix before showing an error. It works offline using the cached or bundled copy.
 - **Picture-in-picture on phones**, plus swipe up/down to change channel.
 - **Hebrew-first interface** (right-to-left), with English available in Settings.
 
@@ -66,11 +67,18 @@ Stream URLs change. When a channel breaks:
         },
         {
           // Find the current URL on a web page at play time (regex; group 1 or the whole match).
-          // "url" above it is used as a fallback if the page changes.
+          // "url" is used as a fallback if the page changes.
           "scrape": { "page": "https://...", "pattern": "data-hls-url=\"([^\"]+)\"" },
           "url": "https://.../fallback.m3u8",
           // Optional token provider applied to the final URL.
           "auth": "mako"
+        },
+        {
+          // Android only: load the page in a hidden WebView and capture the first request
+          // whose URL matches "match" (make it specific enough to skip ad streams).
+          // Use it for sites that build the URL in JavaScript or block plain downloads.
+          "sniff": { "page": "https://13tv.co.il/live/", "match": "cloudfront\\.net/out/v1/[0-9a-f]+/index\\.m3u8", "timeoutSeconds": 20 },
+          "url": "https://.../fallback.m3u8"
         }
       ]
     }
@@ -78,7 +86,17 @@ Stream URLs change. When a channel breaks:
 }
 ```
 
+For each source the app tries, in order: the cached URL that last worked (discovered sources only), `scrape`, `sniff`, then `url`. Then it applies `auth`.
+
 Available `auth` providers: `mako` (Keshet 12's Akamai token, the same one mako.co.il's own player requests).
+
+To find a `sniff` pattern, load the page with Chrome's network log and look for the playlist request:
+
+```sh
+google-chrome --headless=new --autoplay-policy=no-user-gesture-required \
+  --log-net-log=net.json --virtual-time-budget=20000 --dump-dom https://13tv.co.il/live/ > /dev/null
+grep -oE 'https?://[^"\\ ]+\.m3u8' net.json | sort -u
+```
 
 > The root `channels.json` is the old v2 format. Installed v2 apps still download it, so it's kept as is. v3 reads only `assets/channels.json`.
 
@@ -91,6 +109,7 @@ flutter pub get
 flutter run -d linux                               # desktop, phone layout
 flutter run -d linux --dart-define=TVSRAEL_TV=true # desktop, TV layout (arrows, Enter, Menu key)
 flutter run                                        # Android device/emulator
+flutter run --dart-define=TVSRAEL_DISCOVERY_ONLY=true  # use only scrape/sniff sources (tests them)
 flutter test                                       # unit + widget tests
 flutter build apk --release
 ```

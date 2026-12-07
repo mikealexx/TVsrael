@@ -23,6 +23,24 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   DateTime? _lastBackPress;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // TV apps can stay open for days: pick up channel fixes on return.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref
+          .read(channelsProvider.notifier)
+          .refreshIfStale(const Duration(minutes: 30)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   bool get _isTv => ref.read(deviceKindProvider) == DeviceKind.tv;
 

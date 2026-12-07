@@ -33,12 +33,40 @@ class ScrapeSpec {
   }
 }
 
+/// Instructions for discovering the stream URL by loading a web page in a
+/// hidden WebView and capturing the playlist request its player makes.
+/// Used for sites that build the URL in JavaScript or block plain requests.
+class SniffSpec {
+  const SniffSpec({required this.page, required this.match, this.timeout});
+
+  final String page;
+
+  /// Regex a captured request URL must match (also used to skip ads).
+  final String match;
+
+  final Duration? timeout;
+
+  static SniffSpec? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final page = json['page'];
+    final match = json['match'] ?? r'\.m3u8';
+    final timeout = json['timeoutSeconds'];
+    if (page is! String || match is! String) return null;
+    return SniffSpec(
+      page: page,
+      match: match,
+      timeout: timeout is int ? Duration(seconds: timeout) : null,
+    );
+  }
+}
+
 /// One way of playing a channel. A channel has an ordered list of these;
 /// the player falls back to the next one when a source fails.
 class StreamSource {
   const StreamSource({
     this.url,
     this.scrape,
+    this.sniff,
     this.auth,
     this.headers = const {},
   });
@@ -50,6 +78,26 @@ class StreamSource {
   /// Optional: discover the URL at play time from a web page.
   final ScrapeSpec? scrape;
 
+  /// Optional: discover the URL with a hidden WebView (Android only).
+  final SniffSpec? sniff;
+
+  /// True if the URL is discovered at play time rather than fixed.
+  bool get isDiscovered => scrape != null || sniff != null;
+
+  /// True if resolving again may give a different, working URL.
+  bool get isDynamic => isDiscovered || auth != null;
+
+  /// Identifies the source definition; changes when the config changes it.
+  String get signature => [
+        url,
+        scrape?.page,
+        scrape?.pattern,
+        sniff?.page,
+        sniff?.match,
+        auth,
+        ...headers.entries.map((e) => '${e.key}=${e.value}'),
+      ].join('|');
+
   /// Optional token provider applied to the final URL (e.g. `mako`).
   final String? auth;
 
@@ -60,7 +108,10 @@ class StreamSource {
     if (json is! Map) return null;
     final url = json['url'];
     final scrape = ScrapeSpec.fromJson(json['scrape']);
-    if (url is! String? || (url == null && scrape == null)) return null;
+    final sniff = SniffSpec.fromJson(json['sniff']);
+    if (url is! String? || (url == null && scrape == null && sniff == null)) {
+      return null;
+    }
     final auth = json['auth'];
     final rawHeaders = json['headers'];
     final headers = <String, String>{};
@@ -72,6 +123,7 @@ class StreamSource {
     return StreamSource(
       url: url,
       scrape: scrape,
+      sniff: sniff,
       auth: auth is String ? auth : null,
       headers: Map.unmodifiable(headers),
     );
@@ -99,6 +151,9 @@ class Channel {
   /// the app and mirrored on GitHub) or an absolute http(s) URL.
   final String? logo;
   final String? category;
+
+  /// Identifies this channel's stream setup; changes when sources change.
+  String get sourcesSignature => sources.map((s) => s.signature).join('||');
 
   String nameFor(String languageCode) =>
       names[languageCode] ?? names['he'] ?? names['en'] ?? id;

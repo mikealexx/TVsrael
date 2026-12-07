@@ -9,14 +9,41 @@ import '../../state/providers.dart';
 Future<void> showSettingsSheet(BuildContext context) => showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      // Let it grow past half the screen: landscape TVs are short.
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+        maxWidth: 640,
+      ),
       builder: (_) => const _SettingsSheet(),
     );
 
-class _SettingsSheet extends ConsumerWidget {
+class _SettingsSheet extends ConsumerStatefulWidget {
   const _SettingsSheet();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SettingsSheet> createState() => _SettingsSheetState();
+}
+
+class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
+  bool _updating = false;
+  RefreshOutcome? _outcome;
+
+  Future<void> _updateChannels() async {
+    setState(() {
+      _updating = true;
+      _outcome = null;
+    });
+    final outcome = await ref.read(channelsProvider.notifier).refresh();
+    if (!mounted) return;
+    setState(() {
+      _updating = false;
+      _outcome = outcome;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = S.of(context);
     final locale = ref.watch(localeProvider);
     final version = ref.watch(appVersionProvider);
@@ -26,7 +53,7 @@ class _SettingsSheet extends ConsumerWidget {
         launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -45,6 +72,28 @@ class _SettingsSheet extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             const Divider(),
+            ListTile(
+              autofocus: true,
+              leading: _updating
+                  ? const SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.5))
+                  : Icon(switch (_outcome) {
+                      RefreshOutcome.updated => Icons.check_circle_outline,
+                      RefreshOutcome.unchanged => Icons.check_circle_outline,
+                      RefreshOutcome.failed => Icons.cloud_off_rounded,
+                      null => Icons.sync_rounded,
+                    }),
+              title: Text(s.updateChannels),
+              subtitle: Text(switch (_outcome) {
+                _ when _updating => s.updatingChannels,
+                RefreshOutcome.updated => s.channelsUpdated,
+                RefreshOutcome.unchanged => s.channelsUpToDate,
+                RefreshOutcome.failed => s.channelsUpdateFailed,
+                null => s.updateChannelsHint,
+              }),
+              onTap: _updating ? null : _updateChannels,
+            ),
             ListTile(
               leading: const Icon(Icons.info_outline),
               title: Text('${s.version} $version'),

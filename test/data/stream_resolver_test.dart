@@ -91,9 +91,82 @@ void main() {
     });
   });
 
+  group('sniff', sniffTests);
+
   test('unknown auth provider fails the source', () {
     final r = StreamResolver(fakeDio({}));
     expect(r.resolve(const StreamSource(url: 'https://x', auth: 'nope')),
         throwsA(isA<ResolveException>()));
+  });
+}
+
+class FakeSniffer implements Sniffer {
+  FakeSniffer(this.result);
+  final SniffedStream? result;
+  int calls = 0;
+
+  @override
+  Future<SniffedStream> sniff(SniffSpec spec) async {
+    calls++;
+    final r = result;
+    if (r == null) throw ResolveException('nothing matched');
+    return r;
+  }
+}
+
+void sniffTests() {
+  const sniffSource = StreamSource(
+    sniff: SniffSpec(page: 'https://13tv/live', match: r'\.m3u8'),
+    url: 'https://fallback.m3u8',
+    headers: {'Referer': 'https://config/'},
+  );
+
+  test('sniffed URL wins, page headers merged under config headers', () async {
+    final sniffer = FakeSniffer(const SniffedStream('https://cdn/sniffed.m3u8', {
+      'Referer': 'https://13tv/',
+      'User-Agent': 'WebView',
+    }));
+    final s = await StreamResolver(fakeDio({}), sniffer: sniffer).resolve(sniffSource);
+    expect(s.url, 'https://cdn/sniffed.m3u8');
+    expect(s.headers, {'Referer': 'https://config/', 'User-Agent': 'WebView'});
+  });
+
+  test('scrape is tried before sniff', () async {
+    final sniffer = FakeSniffer(const SniffedStream('https://sniffed', {}));
+    final r = StreamResolver(
+      fakeDio({'https://page': (_) => (200, 'u="https://scraped.m3u8"')}),
+      sniffer: sniffer,
+    );
+    final s = await r.resolve(const StreamSource(
+      scrape: ScrapeSpec(page: 'https://page', pattern: 'u="([^"]+)"'),
+      sniff: SniffSpec(page: 'https://page', match: 'm3u8'),
+    ));
+    expect(s.url, 'https://scraped.m3u8');
+    expect(sniffer.calls, 0);
+  });
+
+  test('failed sniff falls back to the static URL', () async {
+    final s = await StreamResolver(fakeDio({}), sniffer: FakeSniffer(null))
+        .resolve(sniffSource);
+    expect(s.url, 'https://fallback.m3u8');
+  });
+
+  test('without a sniffer (desktop/CI) the static URL is used', () async {
+    final s = await StreamResolver(fakeDio({})).resolve(sniffSource);
+    expect(s.url, 'https://fallback.m3u8');
+  });
+
+  test('sniff-only source without a sniffer reports unavailable', () {
+    expect(
+      StreamResolver(fakeDio({})).resolve(const StreamSource(
+        sniff: SniffSpec(page: 'https://p', match: 'x'),
+      )),
+      throwsA(isA<SniffUnavailableException>()),
+    );
+  });
+
+  test('discoveryOnly never falls back to the static URL', () {
+    final r = StreamResolver(fakeDio({}), sniffer: FakeSniffer(null), discoveryOnly: true);
+    expect(r.resolve(sniffSource), throwsA(isA<ResolveException>()));
   });
 }

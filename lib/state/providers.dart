@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,9 @@ import '../core/http.dart';
 import '../data/channel_repository.dart';
 import '../data/models.dart';
 import '../data/preferences.dart';
+import '../data/resolved_cache.dart';
 import '../data/stream_resolver.dart';
+import '../data/webview_sniffer.dart';
 
 // ---- Values provided at startup (overridden in main.dart / tests) ----------
 
@@ -33,8 +36,22 @@ final channelRepositoryProvider = Provider<ChannelRepository>(
   ),
 );
 
-final streamResolverProvider =
-    Provider<StreamResolver>((ref) => StreamResolver(ref.watch(dioProvider)));
+/// Testing aid: force the scrape/sniff paths on a real device with
+/// `--dart-define=TVSRAEL_DISCOVERY_ONLY=true`.
+const discoveryOnly = bool.fromEnvironment('TVSRAEL_DISCOVERY_ONLY');
+
+final streamResolverProvider = Provider<StreamResolver>(
+  (ref) => StreamResolver(
+    ref.watch(dioProvider),
+    // The WebView sniffer exists only on Android.
+    sniffer: Platform.isAndroid ? WebViewSniffer() : null,
+    discoveryOnly: discoveryOnly,
+  ),
+);
+
+final resolvedCacheProvider = Provider<ResolvedUrlCache>(
+  (ref) => ResolvedUrlCache(ref.watch(sharedPreferencesProvider)),
+);
 
 final userPreferencesProvider = Provider<UserPreferences>(
   (ref) => UserPreferences(ref.watch(sharedPreferencesProvider)),
@@ -42,9 +59,13 @@ final userPreferencesProvider = Provider<UserPreferences>(
 
 // ---- Channels ---------------------------------------------------------------
 
+enum RefreshOutcome { updated, unchanged, failed }
+
 /// Renders the local (cached/bundled) list immediately, then swaps in the
 /// remote list when it arrives.
 class ChannelsNotifier extends AsyncNotifier<ChannelConfig> {
+  DateTime? _lastRefresh;
+
   @override
   Future<ChannelConfig> build() async {
     final local = await ref.read(channelRepositoryProvider).loadLocal();
@@ -52,9 +73,22 @@ class ChannelsNotifier extends AsyncNotifier<ChannelConfig> {
     return local;
   }
 
-  Future<void> refresh() async {
+  /// Downloads the latest list from GitHub.
+  Future<RefreshOutcome> refresh() async {
+    _lastRefresh = DateTime.now();
     final remote = await ref.read(channelRepositoryProvider).fetchRemote();
-    if (remote != null && ref.mounted) state = AsyncData(remote);
+    if (remote == null) return RefreshOutcome.failed;
+    if (ref.mounted) state = AsyncData(remote.config);
+    return remote.changed ? RefreshOutcome.updated : RefreshOutcome.unchanged;
+  }
+
+  /// Refreshes only if the last attempt is older than [maxAge] — used when
+  /// the app returns to the foreground (TV apps stay open for days).
+  Future<void> refreshIfStale(Duration maxAge) async {
+    final last = _lastRefresh;
+    if (last == null || DateTime.now().difference(last) > maxAge) {
+      await refresh();
+    }
   }
 }
 

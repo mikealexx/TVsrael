@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tvsrael/data/models.dart';
+import 'package:tvsrael/data/resolved_cache.dart';
 import 'package:tvsrael/data/stream_resolver.dart';
 import 'package:tvsrael/features/player/playback_controller.dart';
 import 'package:video_player/video_player.dart';
@@ -166,5 +168,144 @@ void main() {
     await p.play();
     expect(p.phase, PlaybackPhase.playing);
     expect(created, hasLength(2));
+  });
+
+  group('discovered sources', () {
+    // Channel whose first source is scraped from a page, second is static.
+    const scraped = StreamSource(
+      scrape: ScrapeSpec(page: 'https://page', pattern: 'src="([^"]+)"'),
+    );
+    const dyn = Channel(
+      id: 'dyn',
+      names: {'en': 'Dyn'},
+      sources: [scraped, StreamSource(url: 'https://static/backup.m3u8')],
+    );
+    late String pageUrl; // what the "page" currently advertises
+    late int pageHits;
+    late ResolvedUrlCache cache;
+    var now = DateTime(2026, 12, 7);
+
+    setUp(() async {
+      pageUrl = 'https://cdn/v1.m3u8';
+      pageHits = 0;
+      now = DateTime(2026, 12, 7);
+      SharedPreferences.setMockInitialValues({});
+      cache = ResolvedUrlCache(await SharedPreferences.getInstance());
+    });
+
+    PlaybackController makeDyn({
+      List<Channel> chans = const [dyn],
+      ChannelRefresher? refresh,
+      bool skipStatic = false,
+    }) =>
+        PlaybackController(
+          channels: chans,
+          initialIndex: 0,
+          resolver: StreamResolver(fakeDio({
+            'https://page': (_) {
+              pageHits++;
+              return (200, '<video src="$pageUrl">');
+            },
+          })),
+          cache: cache,
+          refreshChannels: refresh,
+          clock: () => now,
+          skipStaticSources: skipStatic,
+          createVideo: (s) {
+            final v = FakeVideo(s.url, failInit: broken.contains(s.url));
+            created.add(v);
+            return v;
+          },
+        );
+
+    test('a working discovered URL is cached and reused without scraping',
+        () async {
+      await makeDyn().play();
+      expect(pageHits, 1);
+      final p2 = makeDyn();
+      await p2.play();
+      expect(pageHits, 1, reason: 'second tune-in should skip discovery');
+      expect((p2.video! as FakeVideo).url, 'https://cdn/v1.m3u8');
+    });
+
+    test('a stale cached URL is dropped and the page is scraped again',
+        () async {
+      await makeDyn().play();
+      broken = {'https://cdn/v1.m3u8'};
+      pageUrl = 'https://cdn/v2.m3u8';
+      final p = makeDyn();
+      await p.play();
+      expect(p.sourceIndex, 0);
+      expect((p.video! as FakeVideo).url, 'https://cdn/v2.m3u8');
+      expect(pageHits, 2);
+    });
+
+    test('mid-play failure re-resolves the same dynamic source first',
+        () async {
+      final p = makeDyn();
+      await p.play();
+      pageUrl = 'https://cdn/v2.m3u8'; // the site moved the stream
+      created.last.emitError();
+      await settle();
+      expect(p.sourceIndex, 0);
+      expect((p.video! as FakeVideo).url, 'https://cdn/v2.m3u8');
+
+      // A second failure soon after moves on to the backup source.
+      created.last.emitError();
+      await settle();
+      expect(p.sourceIndex, 1);
+    });
+
+    test('after playing healthily for a while it may re-resolve again',
+        () async {
+      final p = makeDyn();
+      await p.play();
+      created.last.emitError();
+      await settle();
+      now = now.add(const Duration(minutes: 11));
+      created.last.emitError();
+      await settle();
+      expect(p.sourceIndex, 0);
+    });
+
+    test('when all sources fail, fetches the list and retries new sources',
+        () async {
+      broken = {'https://cdn/v1.m3u8', 'https://static/backup.m3u8'};
+      var refreshes = 0;
+      final p = makeDyn(refresh: () async {
+        refreshes++;
+        return const [
+          Channel(id: 'dyn', names: {'en': 'Dyn'}, sources: [
+            StreamSource(url: 'https://fixed/new.m3u8'),
+          ]),
+        ];
+      });
+      await p.play();
+      expect(refreshes, 1);
+      expect(p.phase, PlaybackPhase.playing);
+      expect((p.video! as FakeVideo).url, 'https://fixed/new.m3u8');
+      expect(p.channel.sources.single.url, 'https://fixed/new.m3u8');
+    });
+
+    test('unchanged list after refresh still ends in the error screen',
+        () async {
+      broken = {'https://cdn/v1.m3u8', 'https://static/backup.m3u8'};
+      var refreshes = 0;
+      final p = makeDyn(refresh: () async {
+        refreshes++;
+        return const [dyn];
+      });
+      await p.play();
+      expect(refreshes, 1);
+      expect(p.phase, PlaybackPhase.error);
+    });
+
+    test('skipStaticSources only uses discovered sources', () async {
+      broken = {'https://cdn/v1.m3u8'};
+      final p = makeDyn(skipStatic: true);
+      await p.play();
+      expect(p.phase, PlaybackPhase.error);
+      expect(created.map((v) => v.url), isNot(contains('https://static/backup.m3u8')));
+    });
   });
 }

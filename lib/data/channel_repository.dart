@@ -7,6 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants.dart';
 import 'models.dart';
 
+/// Result of a remote fetch.
+class RemoteFetch {
+  const RemoteFetch(this.config, {required this.changed});
+  final ChannelConfig config;
+
+  /// False if the downloaded list is identical to what the app already had.
+  final bool changed;
+}
+
 /// Loads the channel list with a three-level fallback:
 ///
 ///   remote (GitHub)  →  cached last-good copy  →  copy bundled in the APK
@@ -44,7 +53,7 @@ class ChannelRepository {
 
   /// Downloads the latest list. Returns null (and keeps the cache) on any
   /// failure, including a malformed document.
-  Future<ChannelConfig?> fetchRemote() async {
+  Future<RemoteFetch?> fetchRemote() async {
     try {
       final res = await _dio.get<String>(
         remoteUrl,
@@ -58,8 +67,9 @@ class ChannelRepository {
       final body = res.data;
       if (body == null) return null;
       final config = ChannelConfig.fromJson(jsonDecode(body));
+      final previous = _prefs.getString(_cacheKey) ?? await _loadBundled();
       await _prefs.setString(_cacheKey, body);
-      return config;
+      return RemoteFetch(config, changed: body.trim() != previous.trim());
     } catch (_) {
       return null;
     }

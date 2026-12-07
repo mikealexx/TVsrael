@@ -31,8 +31,19 @@ void main() {
   test('successful remote fetch is returned and cached for next launch', () async {
     final r = repo(200, _remote);
     final remote = await r.fetchRemote();
-    expect(remote!.channels.single.id, 'remote');
+    expect(remote!.config.channels.single.id, 'remote');
+    expect(remote.changed, isTrue);
     expect((await r.loadLocal()).channels.single.id, 'remote');
+  });
+
+  test('fetching the same list again reports unchanged', () async {
+    final r = repo(200, _remote);
+    await r.fetchRemote();
+    expect((await r.fetchRemote())!.changed, isFalse);
+  });
+
+  test('remote identical to the bundled list reports unchanged', () async {
+    expect((await repo(200, sampleConfig).fetchRemote())!.changed, isFalse);
   });
 
   test('network error returns null and keeps the cache', () async {
