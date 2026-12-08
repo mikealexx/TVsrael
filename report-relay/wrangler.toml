@@ -1,0 +1,14 @@
+name = "tvsrael-report"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+GITHUB_REPO = "mikealexx/TVsrael"
+CHANNELS_URL = "https://raw.githubusercontent.com/mikealexx/TVsrael/main/assets/channels.json"
+# GITHUB_TOKEN is a secret: `npx wrangler secret put GITHUB_TOKEN`
+
+# At most 5 reports per minute from one IP address.
+[[ratelimits]]
+name = "REPORT_LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
