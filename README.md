@@ -22,6 +22,7 @@ The list comes from [`assets/channels.json`](assets/channels.json) on `main`, so
 - **Finds moved streams by itself.** For some channels the app reads the broadcaster's live page to get the current stream address. For sites that hide it, it can open the page in a hidden browser and catch the address the site's own player uses (Android). The last address that worked is remembered so the next tune-in is fast.
 - **Self-updating channel list.** The list is downloaded from GitHub on launch, when the app comes back to the foreground after 30 minutes, and from **Settings → Update channel list**. If a channel fails completely, the app also checks GitHub for a fix before showing an error. It works offline using the cached or bundled copy.
 - **One-tap problem reports.** When a channel won't play, the error screen has a **Report a problem** button, and the app can report broken channels automatically (it asks once). Reports become GitHub issues, one per broken channel, with no form to fill in. See [report-relay/](report-relay/README.md).
+- **Android Auto.** Channels play on the car screen, with video **only while the car is parked**. When the car moves, the channel continues as audio only. See [Android Auto](#android-auto).
 - **Picture-in-picture on phones**, plus swipe up/down to change channel.
 - **Hebrew-first interface** (right-to-left), with English available in Settings.
 
@@ -33,6 +34,15 @@ The list comes from [`assets/channels.json`](assets/channels.json) on `main`, so
 3. **Upgrading from v2.x:** uninstall the old app first. v3 is a full rewrite, signed with a different key.
 
 Requires Android 7.0 (API 24) or newer.
+
+## Android Auto
+
+TVsrael shows up in Android Auto with the channel list, previous / play-pause / next buttons, and the live channel on the car display.
+
+- **Video only while parked.** The app reads the car's speed and draws video only when it is ~0. Once the car moves, video is hidden and only the audio plays (no video data is downloaded). If the car doesn't share its speed, it stays audio-only. The first time, Android Auto asks on the phone for permission to read the car's speed.
+- **It appears as a navigation app.** That's the only way Android Auto lets an app draw on the car display. So only one of TVsrael or your navigation app (Waze, Maps) can be open on the car screen at a time.
+- **Installing:** Android Auto only runs apps it believes came from Google Play. Install the APK with an installer that marks it that way, such as AAAD. Turning on Android Auto's developer option *Unknown sources* is not enough for this kind of app. If TVsrael doesn't appear, enable it in Android Auto → *Customize launcher*.
+- Some cars only allow a limited number of rows in lists while driving, so the channel list may be shortened until you stop.
 
 ## Fixing a channel
 
@@ -131,6 +141,8 @@ lib/
     player/   player screen + PlaybackController (failover, stall detection, zapping)
   l10n/       Hebrew/English strings
 tool/health_check.dart   stream checker used by CI
+lib/car/                 Dart side of Android Auto (channel list + stream resolution for the car)
+android/app/src/main/kotlin/.../car/  Android Auto screen, parked-only video player
 report-relay/            Cloudflare Worker that turns in-app reports into GitHub issues
 ```
 

@@ -67,3 +67,13 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Android Auto screen (car/). app-projected provides car speed on Android Auto.
+    implementation("androidx.car.app:app:1.7.0")
+    implementation("androidx.car.app:app-projected:1.7.0")
+    // Same Media3 version as video_player_android, so only one copy ships.
+    implementation("androidx.media3:media3-exoplayer:1.9.2")
+    implementation("androidx.media3:media3-exoplayer-hls:1.9.2")
+    implementation("androidx.media3:media3-ui:1.9.2")
+}

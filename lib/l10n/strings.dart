@@ -14,6 +14,9 @@ class S {
   static S of(BuildContext context) =>
       S._(Localizations.localeOf(context).languageCode == 'en' ? 'en' : 'he');
 
+  /// For code without a BuildContext (the Android Auto bridge).
+  factory S.forCode(String code) => S._(code == 'en' ? 'en' : 'he');
+
   String get languageCode => _lang;
 
   String _t(String key) => (_lang == 'en' ? _en : _he)[key] ?? _he[key] ?? key;
@@ -62,6 +65,10 @@ class S {
   String get reportConsentNo => _t('reportConsentNo');
   String get autoReport => _t('autoReport');
   String get autoReportHint => _t('autoReportHint');
+  String get carChannels => _t('carChannels');
+  String get carLoading => _t('carLoading');
+  String get carParkedOnly => _t('carParkedOnly');
+  String get carNoSpeed => _t('carNoSpeed');
 
   static const _he = {
     'appTitle': 'TVsrael',
@@ -107,6 +114,10 @@ class S {
     'reportConsentNo': 'לא תודה',
     'autoReport': 'דיווח אוטומטי על תקלות',
     'autoReportHint': 'דיווח אנונימי כשערוץ לא מתנגן',
+    'carChannels': 'ערוצים',
+    'carLoading': 'טוען…',
+    'carParkedOnly': 'הווידאו מוצג רק כשהרכב עומד. ממשיכים בשמע בלבד.',
+    'carNoSpeed': 'אין נתוני מהירות מהרכב, לכן מושמע שמע בלבד.',
     'disclaimer':
         'TVsrael מציגה שידורים חיים שהגופים המשדרים מפרסמים באופן חופשי. '
             'כל הזכויות שמורות לבעליהן.',
@@ -156,6 +167,10 @@ class S {
     'reportConsentNo': 'No thanks',
     'autoReport': 'Report broken channels automatically',
     'autoReportHint': 'Anonymous report when a channel won\'t play',
+    'carChannels': 'Channels',
+    'carLoading': 'Loading…',
+    'carParkedOnly': 'Video is shown only while the car is parked. Audio continues.',
+    'carNoSpeed': 'The car doesn\'t share its speed, so only audio is played.',
     'disclaimer':
         'TVsrael plays live streams that broadcasters publish freely. '
             'All rights belong to their respective owners.',

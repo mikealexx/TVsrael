@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 
 import 'app.dart';
+import 'car/car_bridge.dart';
 import 'core/device.dart';
 import 'state/providers.dart';
 
@@ -33,3 +34,8 @@ Future<void> main() async {
     ),
   );
 }
+
+/// Entry point for the background engine started by Android Auto
+/// (see `CarDartBridge.kt`). Must live in this library to be found.
+@pragma('vm:entry-point')
+Future<void> carMain() => runCarBridge();
