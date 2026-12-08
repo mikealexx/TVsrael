@@ -38,7 +38,11 @@ import kotlin.math.abs
  */
 class PlayerCarScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleObserver {
     private val bridge = CarDartBridge(carContext)
-    private val video = CarVideoPlayer(carContext)
+    private val video = CarVideoPlayer(
+        carContext,
+        onNext = { tune(index + 1) },
+        onPrevious = { tune(index - 1) },
+    )
     private val handler = Handler(Looper.getMainLooper())
 
     private var labels: Map<String, String> = emptyMap()
@@ -187,7 +191,7 @@ class PlayerCarScreen(carContext: CarContext) : Screen(carContext), DefaultLifec
             val headers = (map["headers"] as? Map<*, *>)
                 ?.entries?.associate { it.key.toString() to it.value.toString() }
                 ?: emptyMap()
-            video.play(map["url"] as String, headers, userAgent)
+            video.play(map["url"] as String, headers, userAgent, channel.title)
             handler.removeCallbacks(openTimeout)
             handler.postDelayed(openTimeout, OPEN_TIMEOUT_MS)
         }

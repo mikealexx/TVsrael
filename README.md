@@ -37,7 +37,7 @@ Requires Android 7.0 (API 24) or newer.
 
 ## Android Auto
 
-TVsrael shows up in Android Auto with the channel list, previous / play-pause / next buttons, and the live channel on the car display.
+TVsrael shows up in Android Auto with the channel list, previous / play-pause / next buttons, and the live channel on the car display. The steering-wheel (and car media) **next / previous** buttons change channel, and **play/pause** pauses; the car shows the channel name as the track title.
 
 - **Video only while parked.** The app reads the car's speed and draws video only when it is ~0. Once the car moves, video is hidden and only the audio plays (no video data is downloaded). If the car doesn't share its speed, it stays audio-only. The first time, Android Auto asks on the phone for permission to read the car's speed.
 - **It appears as a navigation app.** That's the only way Android Auto lets an app draw on the car display. So only one of TVsrael or your navigation app (Waze, Maps) can be open on the car screen at a time.

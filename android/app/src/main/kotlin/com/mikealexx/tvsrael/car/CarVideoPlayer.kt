@@ -15,12 +15,16 @@ import androidx.annotation.OptIn
 import androidx.car.app.SurfaceContainer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
@@ -35,7 +39,11 @@ import androidx.media3.ui.PlayerView
  * is disabled entirely, so only audio plays and no video data is downloaded.
  */
 @OptIn(UnstableApi::class)
-class CarVideoPlayer(private val context: Context) {
+class CarVideoPlayer(
+    private val context: Context,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+) {
     val player: ExoPlayer = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(
             AudioAttributes.Builder()
@@ -45,6 +53,35 @@ class CarVideoPlayer(private val context: Context) {
             /* handleAudioFocus= */ true,
         )
     }
+
+    /**
+     * Steering-wheel and car media buttons go to the active media session.
+     * There's no playlist and a live stream can't seek, so "next" and
+     * "previous" change channel instead; play/pause goes straight to the
+     * player.
+     */
+    private val session: MediaSession = MediaSession.Builder(
+        context,
+        object : ForwardingPlayer(player) {
+            private val extra = listOf(
+                Player.COMMAND_SEEK_TO_NEXT,
+                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_PREVIOUS,
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            )
+
+            override fun getAvailableCommands(): Player.Commands =
+                super.getAvailableCommands().buildUpon().addAll(*extra.toIntArray()).build()
+
+            override fun isCommandAvailable(command: Int): Boolean =
+                command in extra || super.isCommandAvailable(command)
+
+            override fun seekToNext() = onNext()
+            override fun seekToNextMediaItem() = onNext()
+            override fun seekToPrevious() = onPrevious()
+            override fun seekToPreviousMediaItem() = onPrevious()
+        },
+    ).setId("tvsrael-car").build()
 
     private var display: VirtualDisplay? = null
     private var presentation: Presentation? = null
@@ -80,12 +117,20 @@ class CarVideoPlayer(private val context: Context) {
         display = null
     }
 
-    fun play(url: String, headers: Map<String, String>, userAgent: String) {
+    fun play(url: String, headers: Map<String, String>, userAgent: String, title: String) {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(userAgent)
             .setDefaultRequestProperties(headers)
             .setAllowCrossProtocolRedirects(true)
-        val source = HlsMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(url))
+        val item = MediaItem.Builder()
+            .setUri(url)
+            .setMimeType(MimeTypes.APPLICATION_M3U8)
+            // Shown by the car / phone as the "track" title.
+            .setMediaMetadata(
+                MediaMetadata.Builder().setTitle(title).setArtist("TVsrael").build(),
+            )
+            .build()
+        val source = HlsMediaSource.Factory(http).createMediaSource(item)
         player.setMediaSource(source)
         player.prepare()
         player.playWhenReady = true
@@ -115,6 +160,7 @@ class CarVideoPlayer(private val context: Context) {
 
     fun release() {
         detach()
+        session.release()
         player.release()
     }
 
