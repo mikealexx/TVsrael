@@ -524,7 +524,12 @@ class _TouchControls extends StatelessWidget {
             alignment: Alignment.bottomCenter,
             child: Padding(
               padding: const EdgeInsets.only(bottom: 24),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
+              // Media controls keep left-to-right order in Hebrew too:
+              // previous on the left, next on the right, like the icons.
+              child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  textDirection: TextDirection.ltr,
+                  children: [
                 IconButton.filledTonal(
                   tooltip: s.previousChannel,
                   iconSize: 32,
