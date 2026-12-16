@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "minAppVersion": "3.0.0",
-  "updated": "2026-12-08",
+  "updated": "2026-12-16",
   "reportUrl": "https://tvsrael-report.tvsrael.workers.dev/report",
   "channels": [
     {
@@ -61,7 +61,11 @@
       "category": "general",
       "sources": [
         {
-          "url": "https://d2xg1g9o5vns8m.cloudfront.net/out/v1/0855d703f7d5436fae6a9c7ce8ca5075/index.m3u8"
+          "scrape": {
+            "page": "https://live.mivzaklive.co.il/api/bootstrap",
+            "pattern": "\"slug\":\"reshet13\"[^}]*?\"source_url\":\"([^\"]+)\""
+          },
+          "url": "https://reshet.g-mana.live/media/6f10d1da-0803-48d9-9272-57a811958974/mainManifest.m3u8"
         },
         {
           "sniff": {
