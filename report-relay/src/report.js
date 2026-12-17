@@ -109,17 +109,23 @@ Find the channel's current stream on the broadcaster's live page and update its 
 ${summaryLine(1, now)}
 <!-- last-comment:${now.toISOString()} -->
 
-| Time (UTC) | App | Device | Country | Kind | Last error |
-| --- | --- | --- | --- | --- | --- |
-<!-- rows-start -->
-${reportRow(report, country, now)}
-<!-- rows-end -->
+${rowsBlock([reportRow(report, country, now)])}
 `;
   return { title, body };
 }
 
+// GitHub ends a markdown table, and skips markdown on a line, when the line
+// starts with an HTML comment. So the hidden markers sit at the end of a
+// line or outside the table, with a blank line between them and the table.
+const TABLE_HEAD = '| Time (UTC) | App | Device | Country | Kind | Last error |\n' +
+  '| --- | --- | --- | --- | --- | --- |';
+
+function rowsBlock(rows) {
+  return `<!-- rows-start -->\n\n${TABLE_HEAD}\n${rows.join('\n')}\n\n<!-- rows-end -->`;
+}
+
 function summaryLine(count, now) {
-  return `<!-- report-count:${count} -->**Reports:** ${count} · **Last:** ${now.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  return `**Reports:** ${count} · **Last:** ${now.toISOString().slice(0, 16).replace('T', ' ')} UTC <!-- report-count:${count} -->`;
 }
 
 /**
@@ -132,15 +138,19 @@ export function updatedBody(body, report, country, now, commentEvery) {
   const last = Date.parse(/<!-- last-comment:([^ ]+) -->/.exec(body)?.[1] ?? '');
   const shouldComment = !(now.getTime() - last < commentEvery);
 
-  let next = body.replace(/<!-- report-count:\d+ -->[^\n]*/, summaryLine(count, now));
+  let next = body.replace(/^.*<!-- report-count:\d+ -->.*$/m, summaryLine(count, now));
   if (shouldComment) {
     next = next.replace(/<!-- last-comment:[^ ]+ -->/, `<!-- last-comment:${now.toISOString()} -->`);
   }
+  // Issues opened before the layout fix have the table header above the
+  // start marker; drop it, the block below writes its own.
+  next = next.replace(`${TABLE_HEAD}\n<!-- rows-start -->`, '<!-- rows-start -->');
   const rows = /<!-- rows-start -->\n([\s\S]*?)<!-- rows-end -->/.exec(next);
   if (rows) {
-    const kept = rows[1].split('\n').filter((l) => l.startsWith('|')).slice(0, MAX_ROWS - 1);
-    const block = [reportRow(report, country, now), ...kept].join('\n');
-    next = next.replace(rows[0], `<!-- rows-start -->\n${block}\n<!-- rows-end -->`);
+    const kept = rows[1].split('\n')
+      .filter((l) => l.startsWith('|') && !l.startsWith('| Time (UTC)') && !l.startsWith('| ---'))
+      .slice(0, MAX_ROWS - 1);
+    next = next.replace(rows[0], () => rowsBlock([reportRow(report, country, now), ...kept]));
   }
   return { body: next, count, shouldComment };
 }

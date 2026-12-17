@@ -143,7 +143,53 @@ test('keeps only the most recent rows', () => {
   for (let i = 0; i < 30; i++) {
     body = updatedBody(body, parseReport(report), 'IL', now, 0).body;
   }
-  const rows = /<!-- rows-start -->\n([\s\S]*?)<!-- rows-end -->/.exec(body)[1].trim().split('\n');
+  const rows = /<!-- rows-start -->\n([\s\S]*?)<!-- rows-end -->/.exec(body)[1].trim().split('\n')
+    .filter((l) => l.startsWith('| 20'));
   assert.equal(rows.length, 20);
+  assert.equal(body.split('| Time (UTC)').length, 2, 'one table header');
   assert.ok(body.includes('**Reports:** 31'));
+});
+
+// GitHub stops a table, and renders a line as raw text, when the line starts
+// with an HTML comment.
+function assertRendersAsTable(body) {
+  const lines = body.split('\n');
+  const head = lines.findIndex((l) => l.startsWith('| Time (UTC)'));
+  assert.ok(head > 0, 'has a table header');
+  assert.equal(lines[head - 1], '', 'blank line before the table');
+  let i = head + 1;
+  assert.ok(lines[i].startsWith('| ---'));
+  while (lines[i + 1]?.startsWith('|')) i++;
+  assert.ok(i > head + 1, 'rows follow the separator directly');
+  assert.equal(lines[i + 1], '', 'blank line after the table');
+  const summary = lines.find((l) => l.includes('<!-- report-count:'));
+  assert.ok(summary.startsWith('**Reports:**'), 'summary line starts with markdown');
+}
+
+test('new and updated issues render the reports as a table', () => {
+  let { body } = newIssue(parseReport(report), 'Kan 11', 'IL', now);
+  assertRendersAsTable(body);
+  body = updatedBody(body, parseReport(report), 'IL', now, 0).body;
+  assertRendersAsTable(body);
+});
+
+test('updating an issue in the old layout fixes its table', () => {
+  const old = `<!-- tvsrael-channel:kan11 -->
+### Reports
+<!-- report-count:2 -->**Reports:** 2 · **Last:** 2026-12-16 15:22 UTC
+<!-- last-comment:2026-12-10T11:17:00.000Z -->
+
+| Time (UTC) | App | Device | Country | Kind | Last error |
+| --- | --- | --- | --- | --- | --- |
+<!-- rows-start -->
+| 2026-12-16 15:22 | 3.0.0 | Android TV 12 | IL | auto | e1 |
+| 2026-12-10 11:17 | 3.0.0 | Android TV 12 | IL | auto | e2 |
+<!-- rows-end -->
+`;
+  const { body, count } = updatedBody(old, parseReport(report), 'IL', now, 0);
+  assert.equal(count, 3);
+  assertRendersAsTable(body);
+  assert.equal(body.split('| Time (UTC)').length, 2, 'one table header');
+  assert.ok(body.includes('| e1 |') && body.includes('| e2 |'));
+  assert.equal((body.match(/report-count:/g) || []).length, 1);
 });
