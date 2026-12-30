@@ -2,6 +2,10 @@ name: Stream health check
 
 # Tests every stream in assets/channels.json once a day and keeps a single
 # "Stream health" issue open while any channel is down.
+#
+# Runs on a self-hosted runner in Israel (labels: self-hosted, israel) because
+# broadcasters geo-block foreign IPs. If the runner is offline the job waits
+# and the health issue is left as it is.
 
 on:
   schedule:
@@ -17,7 +21,8 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, israel]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +36,7 @@ jobs:
       - name: Check streams
         id: check
         continue-on-error: true
-        run: dart run tool/health_check.dart --report report.md
+        run: dart run tool/health_check.dart --report report.md --from "a self-hosted runner in Israel"
 
       - run: cat report.md >> "$GITHUB_STEP_SUMMARY"
 

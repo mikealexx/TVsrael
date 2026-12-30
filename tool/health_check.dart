@@ -1,6 +1,9 @@
 // Checks every stream source in assets/channels.json.
 //
 //   dart run tool/health_check.dart [--report report.md] [--config path]
+//       [--from "where the check runs"]
+//
+// --from is shown in the last line of the report ("Checked from ...").
 //
 // For each source it runs the same resolver the app uses (scrape + auth),
 // downloads the playlist with the source's headers, and — for master
@@ -28,6 +31,7 @@ Future<void> main(List<String> args) async {
 
   final configPath = opt('--config') ?? 'assets/channels.json';
   final reportPath = opt('--report');
+  final from = opt('--from');
 
   final config =
       ChannelConfig.fromJson(jsonDecode(File(configPath).readAsStringSync()));
@@ -94,8 +98,10 @@ Future<void> main(List<String> args) async {
     ..writeAll(rows, '\n')
     ..writeln()
     ..writeln()
-    ..writeln('Checked from a GitHub-hosted runner (outside Israel) — a '
-        'geo-blocked source may fail here but work for users in Israel.');
+    ..writeln(from != null
+        ? 'Checked from $from.'
+        : 'Checked from outside Israel — a geo-blocked source may fail here '
+            'but work for users in Israel.');
 
   if (reportPath != null) File(reportPath).writeAsStringSync(report.toString());
   dio.close();
