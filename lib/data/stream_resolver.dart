@@ -128,7 +128,8 @@ class StreamResolver {
 /// Undoes HTML / JS escaping commonly found in URLs embedded in pages.
 String unescapeUrl(String s) => s
     .replaceAll('&amp;', '&')
-    .replaceAll(r'&', '&')
+    .replaceAllMapped(RegExp(r'\\u([0-9a-fA-F]{4})'),
+        (m) => String.fromCharCode(int.parse(m.group(1)!, radix: 16)))
     .replaceAll(r'\/', '/')
     .trim();
 

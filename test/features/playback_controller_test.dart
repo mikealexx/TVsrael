@@ -11,20 +11,28 @@ import 'package:video_player/video_player.dart';
 
 import '../helpers.dart';
 
+const decoderError = 'ERROR_CODE_DECODER_INIT_FAILED MediaCodecVideoRenderer error';
+
 /// Minimal stand-in for the platform video player.
 class FakeVideo extends ValueNotifier<VideoPlayerValue>
     implements VideoPlayerController {
-  FakeVideo(this.url, {this.failInit = false})
+  FakeVideo(this.url,
+      {this.failInit = false,
+      this.failDecode = false,
+      this.view = VideoViewType.textureView})
       : super(const VideoPlayerValue(duration: Duration.zero));
 
   final String url;
   final bool failInit;
+  final bool failDecode;
+  final VideoViewType view;
   bool disposed = false;
   bool playing = false;
 
   @override
   Future<void> initialize() async {
     if (failInit) throw Exception('cannot open $url');
+    if (failDecode) throw Exception(decoderError);
     value = value.copyWith(isInitialized: true, size: const Size(16, 9));
   }
 
@@ -40,7 +48,8 @@ class FakeVideo extends ValueNotifier<VideoPlayerValue>
     super.dispose();
   }
 
-  void emitError() => value = value.copyWith(errorDescription: 'boom');
+  void emitError([String e = 'boom']) =>
+      value = value.copyWith(errorDescription: e);
   void emitBuffering(bool b) => value = value.copyWith(isBuffering: b);
 
   @override
@@ -51,14 +60,18 @@ void main() {
   final channels = ChannelConfig.fromJson(jsonDecode(sampleConfig)).channels;
   late List<FakeVideo> created;
   late Set<String> broken;
+  late Set<VideoViewType> badViews;
 
   PlaybackController make({int index = 0, Duration? stall}) => PlaybackController(
         channels: channels,
         initialIndex: index,
         resolver: StreamResolver(fakeDio({})),
         stallTimeout: stall ?? const Duration(seconds: 15),
-        createVideo: (s) {
-          final v = FakeVideo(s.url, failInit: broken.contains(s.url));
+        createVideo: (s, view) {
+          final v = FakeVideo(s.url,
+              view: view,
+              failInit: broken.contains(s.url),
+              failDecode: badViews.contains(view));
           created.add(v);
           return v;
         },
@@ -69,6 +82,7 @@ void main() {
   setUp(() {
     created = [];
     broken = {};
+    badViews = {};
   });
 
   test('plays the first source when it works', () async {
@@ -170,6 +184,62 @@ void main() {
     expect(created, hasLength(2));
   });
 
+  group('decoder errors', () {
+    test('reopen the same stream with the other view type, and keep it',
+        () async {
+      badViews = {VideoViewType.textureView};
+      final p = make();
+      await p.play();
+      expect(p.phase, PlaybackPhase.playing);
+      expect(p.sourceIndex, 0);
+      expect(created.map((v) => v.view),
+          [VideoViewType.textureView, VideoViewType.platformView]);
+      expect(created.first.disposed, isTrue);
+      await p.next();
+      expect(created, hasLength(3), reason: 'next channel starts with it');
+      expect(created.last.view, VideoViewType.platformView);
+    });
+
+    test('mid-play, reopen the same source once', () async {
+      final p = make();
+      await p.play();
+      created.last.emitError(decoderError);
+      await settle();
+      expect(p.sourceIndex, 0);
+      expect(created.last.view, VideoViewType.platformView);
+      created.last.emitError(decoderError);
+      await settle();
+      expect(p.sourceIndex, 1);
+    });
+
+    test('give up when neither view type works', () async {
+      badViews = VideoViewType.values.toSet();
+      final p = make();
+      await p.play();
+      expect(p.phase, PlaybackPhase.error);
+      expect(created, hasLength(3), reason: '2 sources + 1 extra try');
+      expect(created.every((v) => v.disposed), isTrue);
+    });
+
+    test('other errors keep the view type', () async {
+      broken = {'https://a/1.m3u8'};
+      await make().play();
+      expect(created.map((v) => v.view).toSet(), {VideoViewType.textureView});
+    });
+  });
+
+  test('failureSummary lists every source without URL paths', () async {
+    broken = {'https://a/1.m3u8', 'https://a/2.m3u8'};
+    final p = make();
+    await p.play();
+    expect(p.failureSummary,
+        '#1 texture: Exception: cannot open https://a • '
+        '#2 texture: Exception: cannot open https://a');
+    broken = {};
+    await p.play();
+    expect(p.failureSummary, isNull);
+  });
+
   group('discovered sources', () {
     // Channel whose first source is scraped from a page, second is static.
     const scraped = StreamSource(
@@ -211,8 +281,11 @@ void main() {
           refreshChannels: refresh,
           clock: () => now,
           skipStaticSources: skipStatic,
-          createVideo: (s) {
-            final v = FakeVideo(s.url, failInit: broken.contains(s.url));
+          createVideo: (s, view) {
+            final v = FakeVideo(s.url,
+              view: view,
+              failInit: broken.contains(s.url),
+              failDecode: badViews.contains(view));
             created.add(v);
             return v;
           },

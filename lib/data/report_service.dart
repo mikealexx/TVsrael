@@ -30,7 +30,7 @@ class ChannelReport {
         'platform': platform,
         'osVersion': osVersion,
         'sources': sources,
-        'error': _clip(error ?? '', 300),
+        'error': _clip(error ?? '', 1500),
         'kind': automatic ? 'auto' : 'manual',
       };
 

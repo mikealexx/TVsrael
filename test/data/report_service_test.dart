@@ -44,7 +44,7 @@ void main() {
         platform: 'android-tv',
         osVersion: 'Android 12 (SDK 31)',
         sources: 2,
-        error: 'x' * 1000,
+        error: 'x' * 2000,
         automatic: automatic,
       );
 
@@ -56,7 +56,7 @@ void main() {
       'platform': 'android-tv',
       'osVersion': 'Android 12 (SDK 31)',
       'sources': 2,
-      'error': 'x' * 300,
+      'error': 'x' * 1500,
       'kind': 'auto',
     });
     expect(headers.single['X-TVsrael-Client'], '1');

@@ -193,3 +193,7 @@ test('updating an issue in the old layout fixes its table', () => {
   assert.ok(body.includes('| e1 |') && body.includes('| e2 |'));
   assert.equal((body.match(/report-count:/g) || []).length, 1);
 });
+
+test('keeps long multi-source errors, clipped to 1500 characters', () => {
+  assert.equal(parseReport({ ...report, error: 'x'.repeat(2000) }).error.length, 1500);
+});
