@@ -399,7 +399,8 @@ class _VideoSurface extends StatelessWidget {
       child: Center(
         child: AspectRatio(
           aspectRatio: ratio > 0 ? ratio : 16 / 9,
-          child: VideoPlayer(c, key: ObjectKey(c)),
+          // A platform view can take focus; the remote's keys belong to us.
+          child: ExcludeFocus(child: VideoPlayer(c, key: ObjectKey(c))),
         ),
       ),
     );
