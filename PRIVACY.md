@@ -1,6 +1,6 @@
 # Privacy Policy for TVsrael App
 
-#### Last Updated: 07.12.2026
+#### Last Updated: 30.12.2026
 
 ---
 
@@ -17,7 +17,7 @@ When you open the app it downloads the channel list from GitHub (github.com / ra
 ### Broken-channel reports
 When a channel does not play, you can tap "Report a problem", or allow the app (once, when asked, and changeable in Settings) to report broken channels automatically. A report contains only:
 - which channel failed and how many stream sources it tried
-- the technical error message from the video player
+- the technical error messages from the video player for each stream source it tried (web addresses are cut down to the site name)
 - the app version, the device type (Android TV / phone) and the Android version
 - whether it was sent automatically or by tapping the button
 

@@ -28,6 +28,11 @@ void main() {
       expect(s.url, 'https://cdn/kan_edu/playlist.m3u8?renditions&fmp4');
     });
 
+    test('unescapes JSON unicode escapes', () {
+      expect(unescapeUrl(r'https:\/\/cdn\/a.m3u8?x\u0026y\u003d1'),
+          'https://cdn/a.m3u8?x&y=1');
+    });
+
     test('uses the whole match when there is no group', () async {
       final r = StreamResolver(fakeDio({
         'https://page': (_) => (200, r'var u = "https:\/\/cdn\/a.m3u8";'),

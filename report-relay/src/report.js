@@ -40,7 +40,7 @@ export function parseReport(body) {
     kind,
     sources,
     osVersion: clip(body.osVersion, 40),
-    error: clip(body.error, 300),
+    error: clip(body.error, 1500),
   };
 }
 

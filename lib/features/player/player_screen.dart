@@ -194,7 +194,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           platform: _platform,
           osVersion: ref.read(osVersionProvider),
           sources: channel.sources.length,
-          error: _playback.lastError?.toString(),
+          error: _playback.failureSummary ?? _playback.lastError?.toString(),
           automatic: automatic,
         ));
     if (!mounted || _playback.channel.id != channel.id) return;
@@ -295,7 +295,7 @@ Expected Behavior:
 The channel plays when selected.
 
 Current Behavior:
-All ${ch.sources.length} source(s) failed. Last error: `${_playback.lastError}`
+All ${ch.sources.length} source(s) failed. Errors: `${_playback.failureSummary ?? _playback.lastError}`
 
 Steps to Reproduce:
 1. Open TVsrael $version on ${_isTv ? 'Android TV' : 'Android phone'}
@@ -399,7 +399,8 @@ class _VideoSurface extends StatelessWidget {
       child: Center(
         child: AspectRatio(
           aspectRatio: ratio > 0 ? ratio : 16 / 9,
-          child: VideoPlayer(c, key: ObjectKey(c)),
+          // A platform view can take focus; the remote's keys belong to us.
+          child: ExcludeFocus(child: VideoPlayer(c, key: ObjectKey(c))),
         ),
       ),
     );

@@ -10,17 +10,23 @@ import '../../data/stream_resolver.dart';
 enum PlaybackPhase { loading, playing, paused, error }
 
 typedef VideoControllerFactory = VideoPlayerController Function(
-    ResolvedStream stream);
+    ResolvedStream stream, VideoViewType viewType);
 
 /// Downloads the latest channel list; returns null if that failed.
 typedef ChannelRefresher = Future<List<Channel>?> Function();
 
-VideoPlayerController _defaultFactory(ResolvedStream s) =>
+VideoPlayerController _defaultFactory(ResolvedStream s, VideoViewType viewType) =>
     VideoPlayerController.networkUrl(
       Uri.parse(s.url),
       formatHint: VideoFormat.hls,
       httpHeaders: s.headers,
+      viewType: viewType,
     );
+
+/// True if the device received the video but could not decode it, as opposed
+/// to a network or stream problem.
+bool isDecoderError(Object? e) =>
+    RegExp('MediaCodecVideoRenderer|ERROR_CODE_DECOD').hasMatch('$e');
 
 enum _Open { ok, failed, stale }
 
@@ -35,6 +41,10 @@ enum _Open { ok, failed, stale }
 /// While playing, an error or a stall longer than [stallTimeout] fails over:
 /// dynamic sources (discovered or token-signed) are re-resolved once first —
 /// a fresh token/URL usually fixes them — then the next source is tried.
+///
+/// A decoder error is about the device, not the stream: the same stream is
+/// reopened once with the other [VideoViewType] before moving on. Whichever
+/// type is in use then stays for the next channels.
 ///
 /// Also handles channel zapping with wrap-around and suspend/resume (live
 /// streams are reopened on resume so expired tokens are refreshed).
@@ -86,6 +96,9 @@ class PlaybackController extends ChangeNotifier {
   DateTime? _playingSince;
   bool _refreshTried = false;
   bool _sameSourceRetried = false;
+  VideoViewType _viewType = VideoViewType.textureView;
+  bool _otherViewTried = false;
+  final List<String> _failures = [];
 
   /// Incremented whenever a new attempt starts; async work belonging to an
   /// older attempt checks it and bails out.
@@ -99,6 +112,11 @@ class PlaybackController extends ChangeNotifier {
   VideoPlayerController? get video => _video;
   PlaybackPhase get phase => _phase;
   Object? get lastError => _lastError;
+
+  /// Every distinct failure since the channel was opened, for reports.
+  /// Null if nothing failed.
+  String? get failureSummary =>
+      _failures.isEmpty ? null : _failures.join(' • ');
   bool get isBuffering =>
       _phase == PlaybackPhase.loading ||
       (_phase == PlaybackPhase.playing && (_video?.value.isBuffering ?? false));
@@ -112,6 +130,8 @@ class PlaybackController extends ChangeNotifier {
     _lastError = null;
     _refreshTried = false;
     _sameSourceRetried = false;
+    _otherViewTried = false;
+    _failures.clear();
     _cancelStall();
     _notify();
     return _trySources(gen, 0);
@@ -219,7 +239,7 @@ class PlaybackController extends ChangeNotifier {
   Future<_Open> _open(int gen, ResolvedStream stream, int index) async {
     try {
       await _releaseVideo();
-      final v = _createVideo(stream);
+      final v = _createVideo(stream, _viewType);
       _video = v;
       await v.initialize().timeout(openTimeout);
       if (gen != _generation) return _Open.stale; // a newer attempt took over
@@ -232,6 +252,7 @@ class PlaybackController extends ChangeNotifier {
     } catch (e) {
       if (gen != _generation) return _Open.stale;
       _logFailure(gen, index, e);
+      if (_switchViewFor(e)) return _open(gen, stream, index);
       return _Open.failed;
     }
   }
@@ -239,19 +260,41 @@ class PlaybackController extends ChangeNotifier {
   void _logFailure(int gen, int index, Object e) {
     _lastError = e;
     debugPrint('[$gen] ${channel.id} source $index failed: $e');
+    final view = _viewType == VideoViewType.textureView ? 'texture' : 'surface';
+    // Reports are public: keep only the host of any URL (tokens, paths).
+    var text = '$e'
+        .replaceFirst('PlatformException(VideoError, Video player had error ', '')
+        .replaceAllMapped(
+            RegExp(r'(https?://[^/\s?#]+)[^\s,)\]]*'), (m) => m.group(1)!);
+    if (text.length > 450) text = '${text.substring(0, 450)}…';
+    final entry = '#${index + 1} $view: $text';
+    if (!_failures.contains(entry)) _failures.add(entry);
+  }
+
+  /// After a decoder error, switches to the other view type (once per tune-in).
+  /// Returns true if the same stream is worth another try.
+  bool _switchViewFor(Object? error) {
+    if (_otherViewTried || !isDecoderError(error)) return false;
+    _otherViewTried = true;
+    _viewType = _viewType == VideoViewType.textureView
+        ? VideoViewType.platformView
+        : VideoViewType.textureView;
+    return true;
   }
 
   void _onVideoValue() {
     final value = _video?.value;
     if (value == null) return;
     if (value.hasError) {
-      _lastError = value.errorDescription;
-      _failover();
+      _logFailure(
+          _generation, _sourceIndex, value.errorDescription ?? 'unknown error');
+      _failover(switchedView: _switchViewFor(value.errorDescription));
       return;
     }
     if (_phase == PlaybackPhase.playing && value.isBuffering) {
       _stallTimer ??= Timer(stallTimeout, () {
-        _lastError = 'stalled for ${stallTimeout.inSeconds}s';
+        _logFailure(_generation, _sourceIndex,
+            'stalled for ${stallTimeout.inSeconds}s');
         _failover();
       });
     } else {
@@ -260,8 +303,9 @@ class PlaybackController extends ChangeNotifier {
     _notify();
   }
 
-  /// The current source broke mid-playback.
-  void _failover() {
+  /// The current source broke mid-playback. With [switchedView] the source
+  /// itself is fine and is reopened as it is.
+  void _failover({bool switchedView = false}) {
     _cancelStall();
     _video?.removeListener(_onVideoValue);
     final since = _playingSince;
@@ -269,15 +313,17 @@ class PlaybackController extends ChangeNotifier {
       _sameSourceRetried = false;
     }
     final source = channel.sources[_sourceIndex];
-    final retrySame = source.isDynamic && !_sameSourceRetried;
-    if (retrySame) {
+    final reresolve =
+        !switchedView && source.isDynamic && !_sameSourceRetried;
+    if (reresolve) {
       _sameSourceRetried = true;
       cache?.remove(channel.id, source);
     }
     final gen = ++_generation;
     _phase = PlaybackPhase.loading;
     _notify();
-    _trySources(gen, retrySame ? _sourceIndex : _sourceIndex + 1);
+    _trySources(
+        gen, switchedView || reresolve ? _sourceIndex : _sourceIndex + 1);
   }
 
   void _cancelStall() {
